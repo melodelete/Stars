@@ -73,6 +73,7 @@ interface QueueSlice {
   baseQueue: QueueEntry[];
   currentIndex: number;
   addToQueue: (tracks: TrackInfo[]) => void;
+  addToQueueNext: (track: TrackInfo) => void;
   removeFromQueue: (index: number) => void;
   clearQueue: () => void;
   setQueue: (
@@ -497,6 +498,27 @@ const createQueueSlice = (set: StoreSetter, get: StoreGetter) => ({
       return {
         queue: [...state.queue, ...additions],
         baseQueue: [...state.baseQueue, ...additions],
+      };
+    }),
+  addToQueueNext: (track: TrackInfo) =>
+    set((state: any) => {
+      if (!track.path) return {};
+      const entry = createQueueEntry(track, true);
+      const insertAt =
+        state.currentIndex >= 0
+          ? Math.min(state.currentIndex + 1, state.queue.length)
+          : state.queue.length;
+      return {
+        queue: [
+          ...state.queue.slice(0, insertAt),
+          entry,
+          ...state.queue.slice(insertAt),
+        ],
+        baseQueue: [
+          ...state.baseQueue.slice(0, insertAt),
+          entry,
+          ...state.baseQueue.slice(insertAt),
+        ],
       };
     }),
   removeFromQueue: (index: number) =>
@@ -1040,6 +1062,7 @@ export const useAudioActions = () =>
     seek: state.setPosition,
     setVolume: state.setVolume,
     addToQueue: state.addToQueue,
+    addToQueueNext: state.addToQueueNext,
     removeFromQueue: state.removeFromQueue,
     clearQueue: state.clearQueue,
     setQueue: state.setQueue,

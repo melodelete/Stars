@@ -247,6 +247,8 @@ export const libraryUpdateDynamicPlaylist = (
   });
 export const libraryDeletePlaylist = (playlistId: number) =>
   invoke<void>("library_delete_playlist", { playlistId });
+export const libraryTrackPlaylistIds = (trackId: number) =>
+  invoke<number[]>("library_track_playlist_ids", { trackId });
 export const libraryAddTrackToPlaylist = (
   playlistId: number,
   trackId: number,

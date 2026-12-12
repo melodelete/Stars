@@ -1277,6 +1277,16 @@ impl LibraryDb {
         Ok(())
     }
 
+    pub fn track_playlist_ids(&self, track_id: i64) -> anyhow::Result<Vec<i64>> {
+        let conn = self.conn.lock().unwrap();
+        let mut statement =
+            conn.prepare("SELECT playlist_id FROM playlist_tracks WHERE track_id = ?1")?;
+        let ids = statement
+            .query_map(params![track_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(ids)
+    }
+
     pub fn add_track_to_playlist(&self, playlist_id: i64, track_id: i64) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
         let track_exists: bool = conn.query_row(
@@ -3326,6 +3336,7 @@ mod tests {
             Some("/music/track.flac")
         );
         assert_eq!(playlists[1].last_played, None);
+        assert_eq!(db.track_playlist_ids(1)?, vec![playlist_id]);
 
         db.record_playlist_play(playlist_id)?;
         let playlists = db.playlists()?;

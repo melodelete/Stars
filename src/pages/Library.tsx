@@ -757,7 +757,7 @@ export function Library() {
         ...(visibleColumns.artist ? ["minmax(120px, 1fr)"] : []),
         ...(visibleColumns.album ? ["minmax(120px, 0.95fr)"] : []),
         ...(visibleColumns.codec ? ["minmax(66px, 0.4fr)"] : []),
-        "minmax(68px, 0.45fr)",
+        "minmax(132px, 0.6fr)",
       ].join(" "),
     [visibleColumns],
   );

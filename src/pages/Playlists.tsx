@@ -28,6 +28,8 @@ import {
   Heart,
   Sparkles,
   SlidersHorizontal,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import { TrackRow } from "../components/TrackRow";
 import { DynamicPlaylistEditor } from "../components/playlists/DynamicPlaylistEditor";
@@ -41,6 +43,7 @@ import {
   FAVORITES_PLAYLIST_ID,
   libraryImportPlaylist,
   libraryPlaylistTracks,
+  type Playlist,
 } from "../lib/api";
 import { pickPlaylistFile } from "../lib/playlistPicker";
 import { useStore } from "../store";
@@ -285,6 +288,10 @@ export function Playlists() {
   const deletePlaylist = useStore((state) => state.deletePlaylist);
   const removeTrackFromPlaylist = useStore(
     (state) => state.removeTrackFromPlaylist,
+  );
+  const pinnedPlaylistIds = useStore((state) => state.pinnedPlaylistIds);
+  const togglePlaylistPinned = useStore(
+    (state) => state.togglePlaylistPinned,
   );
   const recordPlaylistPlay = useStore((state) => state.recordPlaylistPlay);
   const selectedTrack = useStore((state) => state.selectedTrack);
@@ -771,6 +778,13 @@ export function Playlists() {
     [editingSmartPlaylist?.rules_json],
   );
   const isDynamicPlaylist = currentPlaylist?.kind === "dynamic";
+  const pinnedPlaylists = useMemo(
+    () =>
+      pinnedPlaylistIds
+        .map((id) => playlists.find((playlist) => playlist.id === id))
+        .filter((playlist): playlist is Playlist => Boolean(playlist)),
+    [pinnedPlaylistIds, playlists],
+  );
   const isBuiltInPlaylist =
     selectedPlaylistId !== null &&
     BUILTIN_PLAYLIST_IDS.includes(selectedPlaylistId);
@@ -927,6 +941,53 @@ export function Playlists() {
 
       {isPlaylistBrowserView ? (
         <section className="playlist-browser">
+          {pinnedPlaylists.length > 0 && (
+            <div className="playlist-pinned-section">
+              <div className="playlist-pinned-heading">
+                <span>Pinned</span>
+                <span>{pinnedPlaylists.length}</span>
+              </div>
+              <div className="playlist-pinned-list">
+                {pinnedPlaylists.map((playlist) => (
+                  <div
+                    className="playlist-pinned-card"
+                    key={playlist.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => void selectPlaylist(playlist.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        void selectPlaylist(playlist.id);
+                      }
+                    }}
+                  >
+                    <PlaylistArtwork
+                      trackPath={playlist.track_path}
+                      className="playlist-pinned-art"
+                      icon={builtInPlaylistIcon(playlist.id, 20)}
+                    />
+                    <div className="playlist-pinned-copy">
+                      <strong>{playlist.name}</strong>
+                      <span>{playlist.track_count} tracks</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="playlist-pinned-unpin"
+                      aria-label={`Unpin ${playlist.name}`}
+                      title="Unpin from playlist section"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        togglePlaylistPinned(playlist.id);
+                      }}
+                    >
+                      <PinOff size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {filteredPlaylists.length === 0 ? (
             <div className="playlist-empty-state">
               <ListMusic size={48} />
@@ -990,6 +1051,25 @@ export function Playlists() {
                     </span>
                   </div>
                   <div className="playlist-card-actions">
+                    <button
+                      className={`playlist-card-pin${pinnedPlaylistIds.includes(playlist.id) ? " is-pinned" : ""}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        togglePlaylistPinned(playlist.id);
+                      }}
+                      aria-label={
+                        pinnedPlaylistIds.includes(playlist.id)
+                          ? `Unpin ${playlist.name}`
+                          : `Pin ${playlist.name}`
+                      }
+                      title={
+                        pinnedPlaylistIds.includes(playlist.id)
+                          ? "Unpin"
+                          : "Pin to playlist section"
+                      }
+                    >
+                      <Pin size={14} />
+                    </button>
                     <button
                       className="playlist-card-play"
                       onClick={(e) => {
@@ -1304,6 +1384,23 @@ export function Playlists() {
               <Edit2 size={14} /> Rename
             </button>
           )}
+          <button
+            role="menuitem"
+            onClick={() => {
+              togglePlaylistPinned(contextMenuPlaylistId);
+              setIsContextMenuOpen(false);
+            }}
+          >
+            {pinnedPlaylistIds.includes(contextMenuPlaylistId) ? (
+              <>
+                <PinOff size={14} /> Unpin from section
+              </>
+            ) : (
+              <>
+                <Pin size={14} /> Pin to section
+              </>
+            )}
+          </button>
           <button
             role="menuitem"
             className="danger"

@@ -2,8 +2,8 @@ name: Build Release for TAstra
 
 on:
   push:
-    tags:
-      - 'v*' # Triggers on version tags like v0.1.0
+    branches:
+      - main # Triggers on every commit pushed to main
   workflow_dispatch:
 
 permissions:

@@ -273,6 +273,17 @@ pub fn library_delete_playlist(state: State<'_, AppState>, playlist_id: i64) -> 
 }
 
 #[tauri::command]
+pub fn library_track_playlist_ids(
+    state: State<'_, AppState>,
+    track_id: i64,
+) -> Result<Vec<i64>, String> {
+    state
+        .db
+        .track_playlist_ids(track_id)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn library_add_track_to_playlist(
     state: State<'_, AppState>,
     playlist_id: i64,

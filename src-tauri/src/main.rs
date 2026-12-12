@@ -86,6 +86,7 @@ fn main() {
             commands::library_update_dynamic_playlist,
             commands::library_import_playlist,
             commands::library_delete_playlist,
+            commands::library_track_playlist_ids,
             commands::library_add_track_to_playlist,
             commands::library_remove_track_from_playlist,
             commands::library_playlist_tracks,

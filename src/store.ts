@@ -66,13 +66,15 @@ type PlayerStore = {
   addFolder: (path: string) => Promise<void>;
   scan: () => Promise<void>;
   playlists: Playlist[];
+  pinnedPlaylistIds: number[];
+  togglePlaylistPinned: (id: number) => void;
   playlistTracks: Track[];
   selectedPlaylistId: number | null;
   loadPlaylists: () => Promise<void>;
   loadPlaylistTracks: (id: number) => Promise<void>;
   clearSelectedPlaylist: () => void;
   recordPlaylistPlay: (id: number) => Promise<void>;
-  createPlaylist: (name: string) => Promise<void>;
+  createPlaylist: (name: string) => Promise<number>;
   createDynamicPlaylist: (name: string, rulesJson: string) => Promise<number>;
   updateDynamicPlaylist: (
     id: number,
@@ -180,6 +182,35 @@ function loadArtistArtOverrides(): Record<string, string> {
     return {};
   }
 }
+
+const PINNED_PLAYLISTS_KEY = "astra-pinned-playlists-v1";
+
+function loadPinnedPlaylistIds(): number[] | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PINNED_PLAYLISTS_KEY);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (id): id is number => typeof id === "number" && Number.isInteger(id),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePinnedPlaylistIds(ids: number[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PINNED_PLAYLISTS_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+const storedPinnedPlaylistIds = loadPinnedPlaylistIds();
+let pinnedDefaultsApplied = storedPinnedPlaylistIds !== null;
 
 function saveArtistArtOverrides(overrides: Record<string, string>): void {
   if (typeof window === "undefined") return;
@@ -294,10 +325,32 @@ export const useStore = create<PlayerStore>((set, get) => ({
     set({ scanProgress: p });
   },
   playlists: [],
+  pinnedPlaylistIds: storedPinnedPlaylistIds ?? [],
   playlistTracks: [],
   selectedPlaylistId: null,
+  togglePlaylistPinned: (id) => {
+    const current = get().pinnedPlaylistIds;
+    const pinnedPlaylistIds = current.includes(id)
+      ? current.filter((playlistId) => playlistId !== id)
+      : [...current, id];
+    savePinnedPlaylistIds(pinnedPlaylistIds);
+    set({ pinnedPlaylistIds });
+  },
   loadPlaylists: async () => {
     const playlists = await api.libraryPlaylists();
+    if (!pinnedDefaultsApplied) {
+      pinnedDefaultsApplied = true;
+      const defaults = [
+        api.FAVORITES_PLAYLIST_ID,
+        ...playlists
+          .filter((playlist) => playlist.id >= 0)
+          .slice(0, 2)
+          .map((playlist) => playlist.id),
+      ];
+      savePinnedPlaylistIds(defaults);
+      set({ playlists, pinnedPlaylistIds: defaults });
+      return;
+    }
     set({ playlists });
   },
   loadPlaylistTracks: async (id) => {
@@ -314,6 +367,7 @@ export const useStore = create<PlayerStore>((set, get) => ({
     const id = await api.libraryCreatePlaylist(name);
     await get().loadPlaylists();
     await get().loadPlaylistTracks(id);
+    return id;
   },
   createDynamicPlaylist: async (name, rulesJson) => {
     const id = await api.libraryCreateDynamicPlaylist(name, rulesJson);

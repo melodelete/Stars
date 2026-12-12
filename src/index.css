@@ -178,12 +178,14 @@
     font-size: 11px;
     font-weight: 700;
     letter-spacing: -0.01em;
+    line-height: 1;
     text-decoration: none;
   }
   .titlebar-logo {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     flex: 0 0 auto;
+    transform: translateY(1px);
     background-color: var(--accent);
     -webkit-mask: url("/TAstra-logo-transparent.png") center / contain no-repeat;
     mask: url("/TAstra-logo-transparent.png") center / contain no-repeat;
@@ -195,6 +197,7 @@
       SFMono-Regular,
       Menlo,
       monospace;
+    line-height: 1;
     margin-left: 2px;
   }
   .titlebar-stats {
@@ -855,7 +858,7 @@
     grid-template-columns: var(
       --track-grid-template,
       minmax(235px, 1.55fr) minmax(120px, 1fr) minmax(120px, 0.95fr)
-        minmax(66px, 0.4fr) minmax(68px, 0.45fr)
+        minmax(66px, 0.4fr) minmax(132px, 0.6fr)
     );
     align-items: center;
   }
@@ -1006,9 +1009,224 @@
   }
   .track-duration-cell {
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    gap: 8px;
+  }
+
+  .track-duration-value {
+    flex: 0 0 auto;
+  }
+
+  .track-inline-actions {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 1px;
+  }
+
+  .track-inline-action {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    place-items: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #8d969d;
+    opacity: 0.68;
+    cursor: pointer;
+  }
+
+  .track-row:hover .track-inline-action,
+  .track-inline-action:focus-visible,
+  .track-inline-action.active {
+    opacity: 1;
+  }
+
+  .track-inline-action:hover {
+    background: #1a2025;
+    color: #d5f3fd;
+  }
+
+  .track-inline-action.active {
+    color: var(--accent);
+  }
+
+  .track-playlist-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .track-playlist-popover {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 8px);
+    right: 0;
+    display: flex;
+    width: 354px;
+    max-height: min(420px, 60vh);
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #2a3036;
+    border-radius: 10px;
+    background: #0a0c0f;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+    color: #d9dde0;
+    cursor: default;
+  }
+
+  .track-playlist-popover-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .track-playlist-popover-head > div {
+    min-width: 0;
+  }
+
+  .track-playlist-popover-head strong {
+    display: block;
+    overflow: hidden;
+    color: #f0f3f4;
+    font-size: 15px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .track-playlist-popover-head p {
+    margin: 5px 0 0;
+    color: #7f878e;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .track-playlist-new {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .track-playlist-new:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .track-playlist-create {
+    display: flex;
+    gap: 6px;
+  }
+
+  .track-playlist-create input {
+    min-width: 0;
+    flex: 1;
+    padding: 8px 9px;
+    border: 1px solid #2a3036;
+    border-radius: 7px;
+    outline: none;
+    background: #0e1115;
+    color: #e2e6e8;
+    font-size: 11px;
+  }
+
+  .track-playlist-create button {
+    padding: 0 10px;
+    border: 1px solid var(--accent);
+    border-radius: 7px;
+    background: var(--accent);
+    color: #041017;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .track-playlist-create button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .track-playlist-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
+    border-radius: 9px;
+    color: #8c949a;
+  }
+
+  .track-playlist-search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #e1e5e7;
+    font-size: 12px;
+  }
+
+  .track-playlist-search input::placeholder {
+    color: #737b82;
+  }
+
+  .track-playlist-list {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+  }
+
+  .track-playlist-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #c7ccd0;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .track-playlist-row:hover {
+    background: #14181c;
+    color: #f0f3f4;
+  }
+
+  .track-playlist-row.selected {
+    color: var(--accent);
+  }
+
+  .track-playlist-row:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .track-playlist-empty {
+    padding: 16px 8px;
+    color: #747c83;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .track-playlist-error {
+    color: #ec9992;
+    font-size: 11px;
   }
   .track-play-button {
     display: grid;
@@ -7679,6 +7897,134 @@
   color: var(--text);
 }
 
+.playlist-card-pin {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.playlist-card-pin:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.playlist-card-pin.is-pinned {
+  color: var(--accent);
+}
+
+/* Pinned playlists */
+.playlist-pinned-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.playlist-pinned-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.playlist-pinned-heading > span:last-child {
+  padding: 1px 6px;
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 8px;
+  letter-spacing: 0;
+}
+
+.playlist-pinned-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.playlist-pinned-card {
+  display: flex;
+  min-width: 180px;
+  max-width: 280px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.07));
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.playlist-pinned-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--surface-hover);
+}
+
+.playlist-pinned-art {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  object-fit: cover;
+}
+
+.playlist-pinned-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.playlist-pinned-copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-pinned-copy span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.playlist-pinned-unpin {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.playlist-pinned-unpin:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+}
+
 /* Playlist Detail View */
 .playlist-detail {
   flex: 1;
@@ -8514,8 +8860,16 @@
   justify-content: flex-end;
 }
 
-.playlist-track-col-title .track-row.compact .track-duration-value {
+.playlist-track-col-title .track-row.compact .track-duration-value,
+.playlist-track-col-title .track-row.compact .track-playlist-anchor,
+.playlist-track-col-title
+  .track-row.compact
+  .track-inline-action:not(.track-actions-toggle) {
   display: none;
+}
+
+.playlist-track-col-title .track-row.compact .track-inline-actions {
+  gap: 0;
 }
 
 .playlist-track-col-title .track-row.compact .track-title-text {
