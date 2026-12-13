@@ -70,14 +70,14 @@ tauri.conf.json         # Tauri v2 config (permissions, window, bundle)
 * **Sleep Timer**
 * **Media Server Support (untested)**
 * **Smart Playlists**
-* **Add Widgets to README**
-* **Add Performance stats to README**
 * **Library Graph**
 
 ## To-Do    
 * **Keybings (Global)**
 * **Better Metadata grabbing**
 * **QOL**
+* **Add Widgets to README**
+* **Add Performance stats to README**
 
 ## License
 This project is licensed under the GNU General Public License v3.0. See LICENSE for the full text.
