@@ -49,6 +49,12 @@ vite.config.ts          # Vite + Tauri plugin config
 tauri.conf.json         # Tauri v2 config (permissions, window, bundle)
 ```
 
+## Troubleshooting
+- **TAstra is damaged and can't be opened (MacOS):** 
+```bash
+xattr -cr /Applications/TAstra.app
+```
+
 ## Current Features
 * **Time Tracking**
 * **Audio Visualizers/Scopes**
