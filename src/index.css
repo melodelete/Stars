@@ -8093,9 +8093,27 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.012), transparent 34%);
+  background:
+    radial-gradient(
+      50% 60% at 50% 45%,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.012), transparent 34%);
   pointer-events: none;
   z-index: 0;
+  animation: graph-aura 9s ease-in-out infinite alternate;
+}
+
+@keyframes graph-aura {
+  from {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1.035);
+  }
 }
 
 .graph-svg {
@@ -8119,6 +8137,10 @@
   transition: stroke 0.15s ease, opacity 0.15s ease;
 }
 
+.graph-scene .graph-edge {
+  animation: graph-edge-draw 0.55s ease-out backwards;
+}
+
 .graph-edge.is-active {
   stroke: var(--accent);
 }
@@ -8126,6 +8148,39 @@
 .graph-node {
   cursor: pointer;
   transition: opacity 0.15s ease;
+}
+
+.graph-node-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: graph-node-in 0.46s cubic-bezier(0.22, 0.8, 0.23, 1) backwards;
+  transition: transform 0.16s ease;
+}
+
+.graph-node:hover .graph-node-pop {
+  transform: scale(1.08);
+}
+
+@keyframes graph-edge-draw {
+  from {
+    stroke-dashoffset: var(--graph-edge-length, 1);
+    opacity: 0.1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes graph-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .graph-node-core {
@@ -8152,11 +8207,29 @@
   stroke: var(--accent);
   stroke-width: 2;
   opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .graph-node.is-selected .graph-node-halo,
 .graph-node.is-active .graph-node-halo {
   opacity: 0.32;
+}
+
+.graph-node.is-selected .graph-node-halo {
+  animation: graph-halo-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes graph-halo-pulse {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.58;
+    transform: scale(1.12);
+  }
 }
 
 .graph-node.is-dimmed {
@@ -8219,12 +8292,36 @@
 .graph-overlay-top {
   top: 14px;
   justify-content: space-between;
+  animation: graph-slide-down 0.38s ease-out both;
 }
 
 .graph-overlay-bottom {
   bottom: 14px;
   flex-wrap: wrap;
   justify-content: flex-start;
+  animation: graph-slide-up 0.45s ease-out 0.06s both;
+}
+
+@keyframes graph-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes graph-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .graph-overlay-top > *,
@@ -8332,6 +8429,18 @@
   font-size: 11px;
   line-height: 1.45;
   z-index: 3;
+  animation: graph-hint-in 0.5s ease-out 0.12s both;
+}
+
+@keyframes graph-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .graph-settings-panel,
@@ -8363,6 +8472,22 @@
   top: 88px;
   bottom: 14px;
   max-height: calc(100% - 102px);
+}
+
+.graph-settings-panel,
+.graph-inspector-panel {
+  animation: graph-panel-in 0.24s cubic-bezier(0.22, 0.8, 0.23, 1) both;
+}
+
+@keyframes graph-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }
 
 .graph-flyout-head {
@@ -8627,6 +8752,25 @@
   .graph-inspector-panel {
     width: min(300px, calc(100% - 20px));
     right: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-scene .graph-edge,
+  .graph-node-pop,
+  .graph-node.is-selected .graph-node-halo,
+  .graph-canvas-frame::before,
+  .graph-overlay-top,
+  .graph-overlay-bottom,
+  .graph-overlay-hint,
+  .graph-settings-panel,
+  .graph-inspector-panel {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .graph-node:hover .graph-node-pop {
+    transform: none;
   }
 }
 

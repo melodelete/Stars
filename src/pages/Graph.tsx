@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useNavigate } from "react-router-dom";
@@ -477,6 +478,7 @@ export function Graph() {
   ) ?? 1;
 
   const focusNode = data?.nodes.find((node) => node.key === focusKey);
+  const sceneKey = `${mode}-${focusKey ?? "all"}-${focusLimit}-${edgeStrength}-${visible?.nodes.length ?? 0}-${visible?.edges.length ?? 0}`;
   const highlightedKeys = useMemo(() => {
     if (!activeKey || !visible) return null;
     const keys = new Set<string>([activeKey]);
@@ -522,13 +524,18 @@ export function Graph() {
             <g
               transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
             >
-              {visible?.edges.map((edge) => {
+              <g key={sceneKey} className="graph-scene">
+              {visible?.edges.map((edge, edgeIndex) => {
                 const source = layout.byKey.get(edge.source);
                 const target = layout.byKey.get(edge.target);
                 if (!source || !target) return null;
                 const active =
                   activeKey === edge.source || activeKey === edge.target;
                 const weightRatio = edge.weight / Math.max(1, maxEdgeWeight);
+                const length = Math.hypot(
+                  target.x - source.x,
+                  target.y - source.y,
+                );
                 return (
                   <line
                     key={`${edge.source}-${edge.target}`}
@@ -541,10 +548,17 @@ export function Graph() {
                     strokeOpacity={
                       activeKey ? (active ? 0.62 + weightRatio * 0.24 : 0.045) : 0.1 + weightRatio * 0.16
                     }
+                    style={
+                      {
+                        strokeDasharray: length,
+                        "--graph-edge-length": length,
+                        animationDelay: `${Math.min(edgeIndex * 2, 320)}ms`,
+                      } as CSSProperties
+                    }
                   />
                 );
               })}
-              {layout.nodes.map((node) => {
+              {layout.nodes.map((node, nodeIndex) => {
                 const active = activeKey === node.key;
                 const selected = selectedKey === node.key;
                 const dimmed = highlightedKeys !== null && !highlightedKeys.has(node.key);
@@ -571,26 +585,34 @@ export function Graph() {
                       void openArtist(node.name);
                     }}
                   >
-                    <circle className="graph-node-halo" r={node.radius + 5} />
-                    <circle className="graph-node-core" r={node.radius} />
-                    {showLabel && (
-                      <text
-                        x={
-                          node.x > canvasSize.width / 2
-                            ? -(node.radius + 7)
-                            : node.radius + 7
-                        }
-                        y={4}
-                        textAnchor={
-                          node.x > canvasSize.width / 2 ? "end" : "start"
-                        }
-                      >
-                        {shortName(node.name)}
-                      </text>
-                    )}
+                    <g
+                      className="graph-node-pop"
+                      style={{
+                        animationDelay: `${Math.min(nodeIndex * 6, 360)}ms`,
+                      }}
+                    >
+                      <circle className="graph-node-halo" r={node.radius + 5} />
+                      <circle className="graph-node-core" r={node.radius} />
+                      {showLabel && (
+                        <text
+                          x={
+                            node.x > canvasSize.width / 2
+                              ? -(node.radius + 7)
+                              : node.radius + 7
+                          }
+                          y={4}
+                          textAnchor={
+                            node.x > canvasSize.width / 2 ? "end" : "start"
+                          }
+                        >
+                          {shortName(node.name)}
+                        </text>
+                      )}
+                    </g>
                   </g>
                 );
               })}
+              </g>
             </g>
           </svg>
         )}
