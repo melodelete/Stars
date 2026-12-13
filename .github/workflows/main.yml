@@ -3,7 +3,7 @@ name: Build Release for TAstra
 on:
   push:
     branches:
-      - main # Triggers on every commit pushed to main
+      - main # Release job runs only for commit messages starting with "build"
   workflow_dispatch:
 
 permissions:
@@ -13,6 +13,7 @@ permissions:
 jobs:
   release:
     name: Build for ${{ matrix.platform }} (${{ matrix.target || 'default' }})
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'build')
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
