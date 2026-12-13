@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Settings as SettingsIcon,
   FolderOpen,
@@ -6,6 +7,7 @@ import {
   Database,
   ChevronRight,
   AudioLines,
+  FlaskConical,
   Headphones,
   MessageCircle,
   Palette,
@@ -52,6 +54,7 @@ import {
   type ThemePresetId,
 } from "../stores/themeStore";
 import { useDiscordStore } from "../stores/discordStore";
+import { useGraphStore } from "../stores/graphStore";
 import { usePhoneRemoteStore } from "../stores/phoneRemoteStore";
 import {
   SLEEP_TIMER_MAX_MINUTES,
@@ -127,6 +130,12 @@ const SETTINGS_SECTIONS = [
     label: "Phone Remote",
     icon: Smartphone,
     keywords: ["phone", "remote", "qr", "controller", "lan"],
+  },
+  {
+    id: "experimental",
+    label: "Experimental",
+    icon: FlaskConical,
+    keywords: ["graph", "library graph", "collaboration", "artists", "beta"],
   },
   {
     id: "integrity",
@@ -1611,6 +1620,64 @@ function PhoneRemoteSection({
   );
 }
 
+function ExperimentalSection({
+  activeSection,
+}: {
+  activeSection: SettingsSectionId;
+}) {
+  const navigate = useNavigate();
+  const graphEnabled = useGraphStore((state) => state.enabled);
+  const setGraphEnabled = useGraphStore((state) => state.setEnabled);
+
+  if (activeSection !== "experimental") return null;
+
+  return (
+    <section className="settings-section">
+      <div className="settings-section-header">
+        <h2 className="settings-section-title">Experimental</h2>
+        <p className="settings-section-description">
+          Optional features that are still being tested.
+        </p>
+      </div>
+      <div className="settings-section-content">
+        <div className="settings-field">
+          <span>
+            <div className="settings-field-label">Library Graph</div>
+            <p className="settings-mode-note">
+              Visualizes artists connected by shared track credits. Everything
+              is built locally from your library metadata.
+            </p>
+          </span>
+          <input
+            type="checkbox"
+            checked={graphEnabled}
+            onChange={(event) => setGraphEnabled(event.target.checked)}
+            aria-label="Enable Library Graph"
+          />
+        </div>
+        {graphEnabled && (
+          <div className="settings-field">
+            <span>
+              <div className="settings-field-label">Open the graph</div>
+              <p className="settings-mode-note">
+                Explore the global map or focus on one artist and their
+                collaborators.
+              </p>
+            </span>
+            <button
+              type="button"
+              className="settings-button primary"
+              onClick={() => navigate("/graph")}
+            >
+              Open Full Map
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function IntegritySection({
   activeSection,
 }: {
@@ -1956,6 +2023,7 @@ export function Settings() {
             <MediaServersSection activeSection={activeSection} />
             <DiscordSection activeSection={activeSection} />
             <PhoneRemoteSection activeSection={activeSection} />
+            <ExperimentalSection activeSection={activeSection} />
             <IntegritySection activeSection={activeSection} />
           </div>
         </div>

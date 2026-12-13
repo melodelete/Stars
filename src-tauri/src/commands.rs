@@ -167,6 +167,16 @@ pub fn library_artists(state: State<'_, AppState>) -> Result<Vec<crate::library:
 }
 
 #[tauri::command]
+pub fn library_artist_graph(
+    state: State<'_, AppState>,
+) -> Result<crate::library::ArtistGraphData, String> {
+    state
+        .db
+        .artist_graph()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn library_counts(state: State<'_, AppState>) -> Result<crate::library::LibraryCounts, String> {
     state.db.counts().map_err(|e| e.to_string())
 }

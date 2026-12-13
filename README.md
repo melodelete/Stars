@@ -72,10 +72,10 @@ tauri.conf.json         # Tauri v2 config (permissions, window, bundle)
 * **Smart Playlists**
 * **Add Widgets to README**
 * **Add Performance stats to README**
+* **Library Graph**
 
 ## To-Do    
 * **Keybings (Global)**
-* **Library Graph**
 * **Better Metadata grabbing**
 * **QOL**
 

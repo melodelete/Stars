@@ -17,6 +17,7 @@ import {
   History,
   ListMusic,
   Minus,
+  Network,
   PictureInPicture2,
   Settings as SettingsIconComponent,
   SlidersHorizontal,
@@ -38,6 +39,8 @@ import { Home } from "./pages/Home";
 import { Playlists } from "./pages/Playlists";
 import { Stats } from "./pages/Stats";
 import { Equalizer } from "./pages/Equalizer";
+import { Graph } from "./pages/Graph";
+import { useGraphStore } from "./stores/graphStore";
 import { AnalyzerRack } from "./components/analyzer/AnalyzerRack";
 import { ScopePopout } from "./components/analyzer/ScopePopout";
 import { MiniPlayer } from "./components/mini/MiniPlayer";
@@ -85,6 +88,8 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
   const playlists = useStore((state) => state.playlists);
   const artCache = useStore((state) => state.artCache);
   const preloadTrackArt = useStore((state) => state.preloadTrackArt);
+  const selectedPlaylistId = useStore((state) => state.selectedPlaylistId);
+  const loadPlaylistTracks = useStore((state) => state.loadPlaylistTracks);
   const selectedPlaylist = new URLSearchParams(location.search).get("playlist");
 
   // Favorites is always first. The next two slots are actual playlists the
@@ -133,13 +138,29 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
             key={link.id}
             to={`/playlists?playlist=${link.id}`}
             state={{ fromSidebar: true }}
+            onClick={(event) => {
+              if (disabled) {
+                event.preventDefault();
+                return;
+              }
+              // Force a fresh track list even when the playlist is already
+              // selected or the URL would not change. If the store points at
+              // another playlist, the URL effect will load it instead.
+              if (
+                selectedPlaylist === String(link.id) ||
+                selectedPlaylistId === link.id
+              ) {
+                void loadPlaylistTracks(link.id).catch((error: unknown) =>
+                  console.error("Could not refresh playlist tracks", error),
+                );
+              }
+            }}
             className={() =>
               `sidebar-link sidebar-playlist-link${active ? " active" : ""}${disabled ? " disabled" : ""}`
             }
             title={disabled ? "Library scanning in progress" : link.label}
             aria-label={link.label}
             aria-disabled={disabled}
-            onClick={disabled ? (event) => event.preventDefault() : undefined}
           >
             {link.trackPath && artCache[link.trackPath] ? (
               <img
@@ -200,6 +221,7 @@ function MainApp() {
   );
   const normalizationMode = useAudioStore((state) => state.normalizationMode);
   const stereoUpmixEnabled = useAudioStore((state) => state.stereoUpmixEnabled);
+  const graphEnabled = useGraphStore((state) => state.enabled);
   const [appVisible, setAppVisible] = useState(
     () =>
       typeof document === "undefined" || document.visibilityState !== "hidden",
@@ -348,6 +370,9 @@ function MainApp() {
     { id: "playlists", label: "Playlists", icon: <ListMusic size={18} /> },
     { id: "eq", label: "Equalizer", icon: <SlidersHorizontal size={18} /> },
     { id: "stats", label: "Stats", icon: <BarChart3 size={18} /> },
+    ...(graphEnabled
+      ? [{ id: "graph", label: "Graph", icon: <Network size={18} /> }]
+      : []),
   ];
 
   return (
@@ -493,6 +518,7 @@ function MainApp() {
                   <Route path="/playlists" element={<Playlists />} />
                   <Route path="/eq" element={<Equalizer />} />
                   <Route path="/stats" element={<Stats />} />
+                  <Route path="/graph" element={<Graph />} />
                 </Routes>
               </div>
             </main>

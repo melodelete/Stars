@@ -71,6 +71,24 @@ export type LibraryCounts = {
   albums: number;
   artists: number;
 };
+
+export type ArtistGraphNode = {
+  key: string;
+  name: string;
+  track_count: number;
+};
+
+export type ArtistGraphEdge = {
+  source: string;
+  target: string;
+  weight: number;
+  sample_tracks: string[];
+};
+
+export type ArtistGraphData = {
+  nodes: ArtistGraphNode[];
+  edges: ArtistGraphEdge[];
+};
 export type Playlist = {
   id: number;
   name: string;
@@ -206,6 +224,8 @@ export const libraryTrack = (path: string) =>
 export const libraryArtists = (limit?: number) =>
   invoke<Artist[]>("library_artists", { limit });
 export const libraryCounts = () => invoke<LibraryCounts>("library_counts", {});
+export const libraryArtistGraph = () =>
+  invoke<ArtistGraphData>("library_artist_graph", {});
 export const libraryAlbums = (
   artist?: string | null,
   limit?: number,

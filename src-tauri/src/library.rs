@@ -39,6 +39,20 @@ fn is_builtin_playlist_name(name: &str) -> bool {
     name.trim().eq_ignore_ascii_case("favorites")
 }
 
+fn graph_artist_key(name: &str) -> String {
+    name.split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_ignored_graph_artist(name: &str) -> bool {
+    matches!(
+        graph_artist_key(name).as_str(),
+        "various artists" | "unknown artist" | "unknown" | "various" | "va"
+    )
+}
+
 /// Remote tracks use synthetic `kind://server/item` paths. They are streamed
 /// from a media server and are not present on the local filesystem, so every
 /// local-file-only code path must skip them.
@@ -188,6 +202,27 @@ pub struct PhoneRemoteDevice {
     pub token: String,
     pub created_at: String,
     pub last_seen_at: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ArtistGraphNode {
+    pub key: String,
+    pub name: String,
+    pub track_count: i64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ArtistGraphEdge {
+    pub source: String,
+    pub target: String,
+    pub weight: i64,
+    pub sample_tracks: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ArtistGraphData {
+    pub nodes: Vec<ArtistGraphNode>,
+    pub edges: Vec<ArtistGraphEdge>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -896,6 +931,122 @@ impl LibraryDb {
             tracks,
             albums,
             artists,
+        })
+    }
+
+    /// Build the local artist-collaboration graph from track credits. Only
+    /// artists that share at least one track are returned.
+    pub fn artist_graph(&self) -> anyhow::Result<ArtistGraphData> {
+        let conn = self.conn.lock().unwrap();
+        let mut statement = conn.prepare(
+            "SELECT title, artist, album_artist, album FROM tracks
+             WHERE artist IS NOT NULL OR album_artist IS NOT NULL",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
+            ))
+        })?;
+
+        let mut nodes: HashMap<String, (String, i64)> = HashMap::new();
+        let mut edges: HashMap<(String, String), (i64, Vec<String>)> = HashMap::new();
+        let mut linked: HashSet<String> = HashSet::new();
+
+        for row in rows {
+            let (title, artist, album_artist, album) = row?;
+            let mut participants: Vec<(String, String)> = Vec::new();
+            for credit in [artist, album_artist].into_iter().flatten() {
+                for part in credit.split(';') {
+                    let name = part.trim();
+                    if name.is_empty() || is_ignored_graph_artist(name) {
+                        continue;
+                    }
+                    let key = graph_artist_key(name);
+                    if !participants.iter().any(|(existing, _)| *existing == key) {
+                        participants.push((key, name.to_string()));
+                    }
+                }
+            }
+            if participants.len() < 2 {
+                continue;
+            }
+            for (key, name) in &participants {
+                let node = nodes.entry(key.clone()).or_insert_with(|| (name.clone(), 0));
+                node.1 += 1;
+            }
+            participants.sort_by(|a, b| a.0.cmp(&b.0));
+            let sample = match (title.as_deref(), album.as_deref()) {
+                (Some(title), Some(album)) if !title.is_empty() && !album.is_empty() => {
+                    format!("{title} — {album}")
+                }
+                (Some(title), _) if !title.is_empty() => title.to_string(),
+                _ => String::new(),
+            };
+            for left in 0..participants.len() {
+                for right in (left + 1)..participants.len() {
+                    let source = participants[left].0.clone();
+                    let target = participants[right].0.clone();
+                    if source == target {
+                        continue;
+                    }
+                    linked.insert(source.clone());
+                    linked.insert(target.clone());
+                    let edge = edges
+                        .entry((source, target))
+                        .or_insert_with(|| (0, Vec::new()));
+                    edge.0 += 1;
+                    if !sample.is_empty()
+                        && edge.1.len() < 3
+                        && !edge.1.contains(&sample)
+                    {
+                        edge.1.push(sample.clone());
+                    }
+                }
+            }
+        }
+
+        let mut node_list = linked
+            .into_iter()
+            .filter_map(|key| {
+                nodes
+                    .get(&key)
+                    .map(|(name, track_count)| ArtistGraphNode {
+                        key,
+                        name: name.clone(),
+                        track_count: *track_count,
+                    })
+            })
+            .collect::<Vec<_>>();
+        node_list.sort_by(|a, b| {
+            b.track_count
+                .cmp(&a.track_count)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+
+        let mut edge_list = edges
+            .into_iter()
+            .map(
+                |((source, target), (weight, sample_tracks))| ArtistGraphEdge {
+                    source,
+                    target,
+                    weight,
+                    sample_tracks,
+                },
+            )
+            .collect::<Vec<_>>();
+        edge_list.sort_by(|a, b| {
+            b.weight
+                .cmp(&a.weight)
+                .then_with(|| a.source.cmp(&b.source))
+                .then_with(|| a.target.cmp(&b.target))
+        });
+
+        Ok(ArtistGraphData {
+            nodes: node_list,
+            edges: edge_list,
         })
     }
 
@@ -3952,6 +4103,45 @@ mod tests {
         assert_eq!(count("track_stats", music_track_id)?, 0);
         assert_eq!(count("playlist_tracks", music_track_id)?, 0);
         drop(conn);
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn artist_graph_uses_shared_credits_and_ignores_solo_tracks() -> anyhow::Result<()> {
+        let unique = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "astra-artist-graph-test-{}-{unique}.sqlite",
+            std::process::id()
+        ));
+        let db = LibraryDb::open(&path)?;
+        {
+            let conn = db.conn.lock().unwrap();
+            conn.execute_batch(
+                "INSERT INTO tracks (path, title, artist, album_artist, album) VALUES
+                    ('/music/one.flac', 'One', 'Arcade Fire; Owen Pallett', NULL, 'Album A'),
+                    ('/music/two.flac', 'Two', 'Arcade Fire; Owen Pallett', NULL, 'Album A'),
+                    ('/music/three.flac', 'Three', 'Barney Sku; Nafeesisboujee', NULL, 'Album B'),
+                    ('/music/solo.flac', 'Solo', 'Solo Artist', NULL, 'Album C');",
+            )?;
+        }
+        let graph = db.artist_graph()?;
+        assert_eq!(graph.nodes.len(), 4);
+        assert!(graph.nodes.iter().all(|node| node.name != "Solo Artist"));
+        let edge = graph
+            .edges
+            .iter()
+            .find(|edge| edge.weight == 2)
+            .expect("strong collaboration edge");
+        assert_eq!(edge.sample_tracks.len(), 2);
+
         drop(db);
         for suffix in ["", "-wal", "-shm"] {
             let mut file = path.as_os_str().to_os_string();
