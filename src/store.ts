@@ -15,7 +15,7 @@ import type {
 } from "./lib/api";
 import * as api from "./lib/api";
 
-type LibraryView =
+export type LibraryView =
   | "tracks"
   | "artists"
   | "albums"
@@ -32,6 +32,9 @@ type PlayerStore = {
   tracks: Track[];
   artists: Artist[];
   albums: Album[];
+  libraryAlbums: Album[];
+  libraryAlbumsKey: string | null;
+  libraryAlbumsLoading: boolean;
   artistArt: Record<string, string>;
   artistArtOverrides: Record<string, string>;
   setArtistArtOverride: (name: string, dataUrl: string) => void;
@@ -60,6 +63,10 @@ type PlayerStore = {
     limit?: number,
     excludeSingles?: boolean,
     random?: boolean,
+  ) => Promise<void>;
+  fetchLibraryAlbums: (
+    excludeSingles?: boolean,
+    force?: boolean,
   ) => Promise<void>;
   fetchAlbumTracks: (album: string, artist?: string) => Promise<Track[]>;
   fetchArtistTracks: (artist: string) => Promise<Track[]>;
@@ -137,6 +144,10 @@ const ARTIST_ART_OVERRIDES_KEY = "astra-artist-art-overrides";
 const MAX_ART_CACHE_ENTRIES = 2048;
 const inflightTrackArt = new Map<string, Promise<void>>();
 const inflightArtistArt = new Map<string, Promise<void>>();
+let libraryAlbumsRequest: {
+  key: string;
+  promise: Promise<Album[]>;
+} | null = null;
 
 async function decodeArtwork(url: string): Promise<void> {
   if (typeof Image === "undefined") return;
@@ -228,6 +239,9 @@ export const useStore = create<PlayerStore>((set, get) => ({
   tracks: [],
   artists: [],
   albums: [],
+  libraryAlbums: [],
+  libraryAlbumsKey: null,
+  libraryAlbumsLoading: false,
   artistArtOverrides: loadArtistArtOverrides(),
   setArtistArtOverride: (name, dataUrl) =>
     set((state) => {
@@ -295,6 +309,33 @@ export const useStore = create<PlayerStore>((set, get) => ({
       random,
     );
     set({ albums: al });
+  },
+  fetchLibraryAlbums: async (excludeSingles = false, force = false) => {
+    const key = excludeSingles ? "no-singles" : "all";
+    const state = get();
+    if (!force && state.libraryAlbumsKey === key) return;
+    if (libraryAlbumsRequest?.key === key) {
+      await libraryAlbumsRequest.promise;
+      return;
+    }
+    set({ libraryAlbumsLoading: true });
+    const promise = api.libraryAlbums(
+      undefined,
+      undefined,
+      excludeSingles,
+      false,
+    );
+    const request = { key, promise };
+    libraryAlbumsRequest = request;
+    try {
+      const albums = await promise;
+      set({ libraryAlbums: albums, libraryAlbumsKey: key });
+    } finally {
+      if (libraryAlbumsRequest === request) {
+        libraryAlbumsRequest = null;
+      }
+      set({ libraryAlbumsLoading: false });
+    }
   },
   fetchAlbumTracks: async (album, artist) => {
     const t = await api.libraryAlbumTracks(album, artist ?? undefined);

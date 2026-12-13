@@ -38,6 +38,14 @@ import {
 import { useMediaServerStore } from "../stores/mediaServerStore";
 import { toQueueTracks } from "../lib/queue";
 import { useNearViewport } from "../hooks/useNearViewport";
+import {
+  canUseViewTransitions,
+  runViewTransition,
+} from "../lib/viewTransitions";
+import {
+  getLibraryTabTransitionScopeClasses,
+  resolveLibraryTabTransitionDirection,
+} from "../lib/libraryTabMotion";
 
 function uniqueValues(values: (string | null | undefined)[]): string[] {
   return [
@@ -182,17 +190,16 @@ export function Library() {
   const setIsBrowsingAlbum = useStore((s) => s.setIsBrowsingAlbum);
   const selectedArtist = useStore((s) => s.selectedArtist);
   const setSelectedArtist = useStore((s) => s.setSelectedArtist);
-  const albums = useStore((s) => s.albums);
+  const libraryAlbums = useStore((s) => s.libraryAlbums);
+  const libraryAlbumsLoading = useStore((s) => s.libraryAlbumsLoading);
   const artists = useStore((s) => s.artists);
   const artistArt = useStore((s) => s.artistArt);
   const artistArtOverrides = useStore((s) => s.artistArtOverrides);
   const setArtistArtOverride = useStore((s) => s.setArtistArtOverride);
   const clearArtistArtOverride = useStore((s) => s.clearArtistArtOverride);
   const preloadArtistArt = useStore((s) => s.preloadArtistArt);
-  const fetchAlbums = useStore((s) => s.fetchAlbums);
+  const fetchLibraryAlbums = useStore((s) => s.fetchLibraryAlbums);
   const fetchArtists = useStore((s) => s.fetchArtists);
-  const fetchAlbumTracks = useStore((s) => s.fetchAlbumTracks);
-  const fetchArtistTracks = useStore((s) => s.fetchArtistTracks);
   const selectedTrack = useStore((s) => s.selectedTrack);
   const playingTrackId = useStore((s) => s.playingTrackId);
   const artCache = useStore((s) => s.artCache);
@@ -228,11 +235,16 @@ export function Library() {
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
   const [detailCollapsed, setDetailCollapsed] = useState(false);
+  const [libraryMotion, setLibraryMotion] = useState<{
+    token: number;
+    direction: "forward" | "backward";
+  }>({ token: 0, direction: "forward" });
   const [queueNotice, setQueueNotice] = useState("");
   const [artistImageMenuOpen, setArtistImageMenuOpen] = useState(false);
   const [artistImageBusy, setArtistImageBusy] = useState(false);
   const artistImageControlRef = useRef<HTMLDivElement>(null);
   const artistImageInputRef = useRef<HTMLInputElement>(null);
+  const lastScanRefreshRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (trackListRef.current)
@@ -280,9 +292,12 @@ export function Library() {
     };
   }, [artistImageMenuOpen]);
 
-  const load = useCallback(() => {
+  const load = useCallback(
+    (force = false) => {
     if (libView === "albums")
-      void fetchAlbums(undefined, undefined, !showSingles);
+      void fetchLibraryAlbums(!showSingles, force).catch((error: unknown) =>
+        setScanError(error instanceof Error ? error.message : String(error)),
+      );
     else if (libView === "artists") void fetchArtists();
     else if (libView === "favorites") void fetchFavoriteTracks();
     // Keep the album's/artist's tracks when a card was opened instead of
@@ -295,25 +310,60 @@ export function Library() {
         query: query || undefined,
       });
     }
-  }, [
-    libView,
-    query,
-    selectedArtist,
-    fetchAlbums,
-    fetchArtists,
-    fetchFavoriteTracks,
-    fetchTracks,
-    isBrowsingAlbum,
-    showSingles,
-  ]);
+    },
+    [
+      libView,
+      query,
+      selectedArtist,
+      fetchLibraryAlbums,
+      fetchArtists,
+      fetchFavoriteTracks,
+      fetchTracks,
+      isBrowsingAlbum,
+      showSingles,
+    ],
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    if (scanProgress?.finished) load();
-  }, [load, scanProgress?.finished]);
+    // Warm the heavier grid tabs after the initial view settles so switching
+    // to Albums does not wait on the first database request.
+    const timer = window.setTimeout(() => {
+      void fetchLibraryAlbums(false).catch((error: unknown) =>
+        console.error("Could not preload library albums", error),
+      );
+      void fetchArtists().catch((error: unknown) =>
+        console.error("Could not preload library artists", error),
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [fetchArtists, fetchLibraryAlbums]);
+
+  useEffect(() => {
+    if (!scanProgress?.finished) {
+      lastScanRefreshRef.current = null;
+      return;
+    }
+    const key = `${scanProgress.total}:${scanProgress.done}`;
+    if (lastScanRefreshRef.current === key) return;
+    lastScanRefreshRef.current = key;
+    load(true);
+    if (libView !== "albums") {
+      void fetchLibraryAlbums(false, true).catch((error: unknown) =>
+        console.error("Could not refresh library albums", error),
+      );
+    }
+  }, [
+    fetchLibraryAlbums,
+    libView,
+    load,
+    scanProgress?.done,
+    scanProgress?.finished,
+    scanProgress?.total,
+  ]);
 
   // Opening an album should show its tracks in disc/track order instead of
   // the default alphabetical sort.
@@ -328,11 +378,11 @@ export function Library() {
       // Two albums can share a title; prefer the row that matches this
       // album's artist, then fall back to the title-only match.
       const album =
-        albums.find(
+        libraryAlbums.find(
           (entry) =>
             entry.title === title &&
             entry.album_artist === (first?.album_artist ?? null),
-        ) ?? albums.find((entry) => entry.title === title);
+        ) ?? libraryAlbums.find((entry) => entry.title === title);
       const credits = uniqueValues(tracks.map((track) => track.artist));
       const subtitle =
         first?.album_artist ||
@@ -379,7 +429,7 @@ export function Library() {
     }
     return null;
   }, [
-    albums,
+    libraryAlbums,
     artCache,
     artistArt,
     artistArtOverrides,
@@ -395,8 +445,73 @@ export function Library() {
     setScrollTop(0);
   }, [detail?.kind, detail?.title]);
 
+  useEffect(() => {
+    if (trackListRef.current) trackListRef.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [libView, categoryFilter]);
+
+  const viewTransitionsAvailable = canUseViewTransitions();
+
+  const triggerLibraryMotion = (direction: "forward" | "backward") =>
+    setLibraryMotion((current) => ({
+      token: current.token + 1,
+      direction,
+    }));
+
+  const runLibraryUpdate = (
+    update: () => void,
+    scope: "tab" | "context",
+    direction: "forward" | "backward",
+    scopeClasses?: string[],
+  ) => {
+    if (viewTransitionsAvailable) {
+      const classes =
+        scopeClasses ??
+        (scope === "tab"
+          ? [
+              "library-tab-transition",
+              `library-tab-transition-${direction}`,
+            ]
+          : [`library-context-${direction}`]);
+      void runViewTransition(() => {
+        triggerLibraryMotion(direction);
+        update();
+      }, classes);
+      return;
+    }
+    triggerLibraryMotion(direction);
+    update();
+  };
+
+  const runPreparedLibraryTransition = (
+    prepare: () => Promise<() => void>,
+    direction: "forward" | "backward",
+  ) => {
+    void prepare()
+      .then((commit) => {
+        const run = () => {
+          triggerLibraryMotion(direction);
+          commit();
+        };
+        if (viewTransitionsAvailable) {
+          void runViewTransition(run, [`library-context-${direction}`]);
+        } else {
+          run();
+        }
+      })
+      .catch((error: unknown) => {
+        setScanError(
+          error instanceof Error ? error.message : String(error),
+        );
+      });
+  };
+
   const closeDetail = () =>
-    selectView(detail?.kind === "album" ? "albums" : "artists");
+    selectView(
+      detail?.kind === "album" ? "albums" : "artists",
+      "backward",
+      "context",
+    );
 
   const handleDetailPlay = () => {
     const filtered = filterTracksBySource(tracks);
@@ -481,13 +596,29 @@ export function Library() {
       | "years"
       | "folders"
       | "favorites",
+    direction?: "forward" | "backward",
+    scope: "tab" | "context" = "tab",
   ) => {
-    setLibraryView(view);
-    setCategoryFilter(null);
-    setSelectedArtist(null);
-    setSortBy("title");
-    setSortDirection("asc");
-    setIsBrowsingAlbum(false);
+    if (scope === "tab" && view === libView) return;
+    const nextDirection =
+      direction ??
+      resolveLibraryTabTransitionDirection(libView, view) ??
+      "forward";
+    runLibraryUpdate(
+      () => {
+        setLibraryView(view);
+        setCategoryFilter(null);
+        setSelectedArtist(null);
+        setSortBy("title");
+        setSortDirection("asc");
+        setIsBrowsingAlbum(false);
+      },
+      scope,
+      nextDirection,
+      scope === "tab"
+        ? getLibraryTabTransitionScopeClasses(libView, view)
+        : undefined,
+    );
   };
 
   const folderLabel = useCallback(
@@ -571,7 +702,7 @@ export function Library() {
   const shownAlbums = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     const direction = sortDirection === "asc" ? 1 : -1;
-    return albums
+    return libraryAlbums
       .filter((album) => {
         if (sourceFilter !== "all") {
           const key = `${album.title}\u0000${album.album_artist ?? ""}`;
@@ -603,7 +734,14 @@ export function Library() {
           })
         );
       });
-  }, [albums, query, sortBy, sortDirection, sourceFilter, sourcesByAlbum]);
+  }, [
+    libraryAlbums,
+    query,
+    sortBy,
+    sortDirection,
+    sourceFilter,
+    sourcesByAlbum,
+  ]);
 
   const shownArtists = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -763,9 +901,12 @@ export function Library() {
   );
 
   return (
-    <div className="library-page">
+    <div className={`library-page${viewTransitionsAvailable ? "" : " library-fallback-motion"}`}>
       {detail && (
-        <div className="library-detail-toolbar">
+        <div
+          className="library-detail-toolbar"
+          key={`toolbar-${detail.kind}-${detail.title}`}
+        >
           <div className="library-detail-toolbar-left">
             <button
               type="button"
@@ -828,6 +969,7 @@ export function Library() {
       {detail ? (
         <header
           ref={detailHeaderRef}
+          key={`header-${detail.kind}-${detail.title}`}
           className={`library-detail-header${detailCollapsed ? " is-collapsed" : ""}`}
           style={
             {
@@ -914,7 +1056,24 @@ export function Library() {
                       <button
                         type="button"
                         className="artist-name-link-inline"
-                        onClick={() => void fetchArtistTracks(detail.subtitle!)}
+                        onClick={() =>
+                          runPreparedLibraryTransition(
+                            async () => {
+                              const artistTracks = await libraryArtistTracks(
+                                detail.subtitle!,
+                              );
+                              return () => {
+                                useStore.setState({
+                                  tracks: artistTracks,
+                                  libraryView: "tracks",
+                                  selectedArtist: detail.subtitle!,
+                                  isBrowsingAlbum: false,
+                                });
+                              };
+                            },
+                            "forward",
+                          )
+                        }
                       >
                         {detail.subtitle}
                       </button>
@@ -1322,12 +1481,25 @@ export function Library() {
         ref={trackListRef}
         onScroll={handleLibraryScroll}
       >
+        <div
+          key={`${libView}|${categoryFilter ?? ""}|${detail ? `${detail.kind}:${detail.title}` : "grid"}|${libraryMotion.token}`}
+          className={`library-surface${viewTransitionsAvailable ? "" : ` library-motion-surface is-${libraryMotion.direction}`}`}
+        >
         {isBrowsingCategories && (
           <div className="category-grid">
             {categories.map(([name, count]) => (
               <button
                 key={name}
-                onClick={isScanning ? undefined : () => setCategoryFilter(name)}
+                onClick={
+                  isScanning
+                    ? undefined
+                    : () =>
+                        runLibraryUpdate(
+                          () => setCategoryFilter(name),
+                          "context",
+                          "forward",
+                        )
+                }
                 disabled={isScanning}
                 aria-disabled={isScanning}
                 title={isScanning ? "Library scanning in progress" : undefined}
@@ -1356,7 +1528,14 @@ export function Library() {
                 <button
                   className={`category-back${isScanning ? " disabled" : ""}`}
                   onClick={
-                    isScanning ? undefined : () => setCategoryFilter(null)
+                    isScanning
+                      ? undefined
+                      : () =>
+                          runLibraryUpdate(
+                            () => setCategoryFilter(null),
+                            "context",
+                            "backward",
+                          )
                   }
                   disabled={isScanning}
                   aria-disabled={isScanning}
@@ -1418,6 +1597,23 @@ export function Library() {
             </div>
           )}
 
+        {libView === "albums" &&
+          libraryAlbumsLoading &&
+          libraryAlbums.length === 0 && (
+            <div
+              className="album-grid album-grid-skeleton"
+              aria-label="Loading albums"
+            >
+              {Array.from({ length: 12 }).map((_, index) => (
+                <div className="album-card album-card-skeleton" key={index}>
+                  <div className="album-skeleton-art" />
+                  <div className="album-skeleton-line" />
+                  <div className="album-skeleton-line short" />
+                </div>
+              ))}
+            </div>
+          )}
+
         {libView === "albums" && shownAlbums.length > 0 && (
           <div className="album-grid">
             {shownAlbums.map((album) => {
@@ -1429,14 +1625,24 @@ export function Library() {
                   onClick={
                     isScanning
                       ? undefined
-                      : () => {
-                          void fetchAlbumTracks(
-                            album.title,
-                            album.album_artist ?? undefined,
-                          ).then((tracks) =>
-                            queueCollection(filterTracksBySource(tracks)),
-                          );
-                        }
+                      : () =>
+                          runPreparedLibraryTransition(async () => {
+                            const albumTracks = await libraryAlbumTracks(
+                              album.title,
+                              album.album_artist ?? undefined,
+                            );
+                            return () => {
+                              useStore.setState({
+                                tracks: albumTracks,
+                                libraryView: "tracks",
+                                isBrowsingAlbum: true,
+                                selectedArtist: null,
+                              });
+                              queueCollection(
+                                filterTracksBySource(albumTracks),
+                              );
+                            };
+                          }, "forward")
                   }
                 >
                   <LazyCover
@@ -1505,11 +1711,23 @@ export function Library() {
                   onClick={
                     isScanning
                       ? undefined
-                      : () => {
-                          void fetchArtistTracks(artist.name).then((tracks) =>
-                            queueCollection(filterTracksBySource(tracks)),
-                          );
-                        }
+                      : () =>
+                          runPreparedLibraryTransition(async () => {
+                            const artistTracks = await libraryArtistTracks(
+                              artist.name,
+                            );
+                            return () => {
+                              useStore.setState({
+                                tracks: artistTracks,
+                                libraryView: "tracks",
+                                selectedArtist: artist.name,
+                                isBrowsingAlbum: false,
+                              });
+                              queueCollection(
+                                filterTracksBySource(artistTracks),
+                              );
+                            };
+                          }, "forward")
                   }
                 >
                   <LazyCover
@@ -1561,7 +1779,9 @@ export function Library() {
             !isBrowsingCategories &&
             shownTracks.length === 0) ||
             (isBrowsingCategories && categories.length === 0) ||
-            (libView === "albums" && shownAlbums.length === 0) ||
+            (libView === "albums" &&
+              shownAlbums.length === 0 &&
+              !libraryAlbumsLoading) ||
             (libView === "artists" && shownArtists.length === 0)) && (
             <div className="library-empty">
               <Music size={30} />
@@ -1588,6 +1808,7 @@ export function Library() {
               </p>
             </div>
           )}
+        </div>
       </div>
     </div>
   );

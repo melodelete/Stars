@@ -11700,3 +11700,358 @@ button.dock-art-wrapper {
   align-items: center;
   gap: 10px;
 }
+
+/* Library motion system */
+.library-motion-surface {
+  min-height: 100%;
+  animation: librarySurfaceForward 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.library-motion-surface.is-backward {
+  animation-name: librarySurfaceBackward;
+}
+
+@keyframes librarySurfaceForward {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes librarySurfaceBackward {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.library-tab {
+  transition:
+    color 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+
+.library-tab:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.library-tab.active {
+  box-shadow: 0 0 18px rgba(36, 186, 240, 0.12);
+}
+
+.library-fallback-motion .library-detail-toolbar {
+  animation: libraryToolbarIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.library-fallback-motion .library-detail-header {
+  animation: libraryDetailHeaderIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.library-fallback-motion .library-detail-artwork {
+  animation: libraryArtworkIn 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes libraryToolbarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes libraryDetailHeaderIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes libraryArtworkIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.album-card {
+  transition:
+    background var(--transition-fast) ease,
+    border-color var(--transition-fast) ease;
+}
+
+.lazy-cover {
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.category-card {
+  transition:
+    color var(--transition-fast) ease,
+    background var(--transition-fast) ease,
+    border-color var(--transition-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-motion-surface,
+  .library-fallback-motion .library-detail-toolbar,
+  .library-fallback-motion .library-detail-header,
+  .library-fallback-motion .library-detail-artwork {
+    animation: none !important;
+  }
+
+  .library-tab,
+  .album-card,
+  .category-card {
+    transition: none !important;
+  }
+
+  .library-tab:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Native View Transitions for Library tabs/context surfaces */
+html.view-transition-root-opt-out {
+  view-transition-name: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.library-tab-transition .library-content {
+  view-transition-name: library-tab-content;
+}
+
+::view-transition-group(library-tab-content) {
+  animation-duration: 190ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(library-tab-content),
+::view-transition-new(library-tab-content) {
+  mix-blend-mode: normal;
+}
+
+html.library-tab-transition::view-transition-old(library-tab-content) {
+  animation: astraSurfaceFadeOut 125ms ease-out both;
+}
+
+html.library-tab-transition::view-transition-new(library-tab-content) {
+  animation: astraSurfaceFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.library-tab-transition-forward::view-transition-old(library-tab-content) {
+  animation: libraryTabForwardExit 125ms ease-in both;
+}
+
+html.library-tab-transition-forward::view-transition-new(library-tab-content) {
+  animation: libraryTabForwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.library-tab-transition-backward::view-transition-old(library-tab-content) {
+  animation: libraryTabBackwardExit 125ms ease-in both;
+}
+
+html.library-tab-transition-backward::view-transition-new(library-tab-content) {
+  animation: libraryTabBackwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes astraSurfaceFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes astraSurfaceFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes libraryTabForwardExit {
+  to {
+    opacity: 0;
+    transform: translate3d(-7.8px, 0, 0) scale(0.996);
+  }
+}
+
+@keyframes libraryTabForwardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(12px, 0, 0) scale(0.994);
+  }
+}
+
+@keyframes libraryTabBackwardExit {
+  to {
+    opacity: 0;
+    transform: translate3d(7.8px, 0, 0) scale(0.996);
+  }
+}
+
+@keyframes libraryTabBackwardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0) scale(0.994);
+  }
+}
+
+html.library-context-forward .library-page,
+html.library-context-backward .library-page {
+  view-transition-name: library-context-surface;
+}
+
+::view-transition-group(library-context-surface) {
+  animation-duration: 190ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(library-context-surface),
+::view-transition-new(library-context-surface) {
+  mix-blend-mode: normal;
+}
+
+html.library-context-forward::view-transition-old(library-context-surface) {
+  animation: libraryContextForwardExit 140ms ease-in both;
+}
+
+html.library-context-forward::view-transition-new(library-context-surface) {
+  animation: libraryContextForwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.library-context-backward::view-transition-old(library-context-surface) {
+  animation: libraryContextBackwardExit 140ms ease-in both;
+}
+
+html.library-context-backward::view-transition-new(library-context-surface) {
+  animation: libraryContextBackwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes libraryContextForwardExit {
+  to {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.995);
+  }
+}
+
+@keyframes libraryContextForwardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0) scale(0.992);
+  }
+}
+
+@keyframes libraryContextBackwardExit {
+  to {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0) scale(0.995);
+  }
+}
+
+@keyframes libraryContextBackwardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0) scale(0.992);
+  }
+}
+
+.library-surface {
+  min-height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.library-tab-transition::view-transition-old(library-tab-content),
+  html.library-tab-transition::view-transition-new(library-tab-content),
+  html.library-tab-transition-forward::view-transition-old(library-tab-content),
+  html.library-tab-transition-forward::view-transition-new(library-tab-content),
+  html.library-tab-transition-backward::view-transition-old(library-tab-content),
+  html.library-tab-transition-backward::view-transition-new(library-tab-content),
+  html.library-context-forward::view-transition-old(library-context-surface),
+  html.library-context-forward::view-transition-new(library-context-surface),
+  html.library-context-backward::view-transition-old(library-context-surface),
+  html.library-context-backward::view-transition-new(library-context-surface) {
+    animation: none !important;
+  }
+}
+
+/* Album grid loading skeleton */
+.album-grid-skeleton {
+  pointer-events: none;
+}
+
+.album-card-skeleton {
+  background: #090b0d;
+  border-color: transparent;
+}
+
+.album-skeleton-art,
+.album-skeleton-line {
+  background:
+    linear-gradient(
+      100deg,
+      rgba(255, 255, 255, 0.035) 20%,
+      rgba(255, 255, 255, 0.085) 38%,
+      rgba(255, 255, 255, 0.035) 56%
+    );
+  background-size: 220% 100%;
+  animation: albumSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.album-skeleton-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+
+.album-skeleton-line {
+  width: 72%;
+  height: 8px;
+  margin-top: 9px;
+  border-radius: 4px;
+}
+
+.album-skeleton-line.short {
+  width: 46%;
+  margin-top: 6px;
+}
+
+@keyframes albumSkeletonShimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-skeleton-art,
+  .album-skeleton-line {
+    animation: none;
+  }
+}
