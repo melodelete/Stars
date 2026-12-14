@@ -830,6 +830,7 @@ export function Playlists() {
               <Search size={16} className="playlist-search-icon" />
               <input
                 ref={playlistBrowserSearchRef}
+                data-shortcut-search="true"
                 type="search"
                 value={playlistSearchQuery}
                 onChange={(e) => setPlaylistSearchQuery(e.target.value)}
@@ -863,6 +864,7 @@ export function Playlists() {
             <div className="playlist-search-wrapper">
               <Search size={16} className="playlist-search-icon" />
               <input
+                data-shortcut-search="true"
                 type="search"
                 value={trackSearchQuery}
                 onChange={(e) => setTrackSearchQuery(e.target.value)}

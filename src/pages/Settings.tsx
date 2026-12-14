@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Settings as SettingsIcon,
   FolderOpen,
@@ -8,6 +8,7 @@ import {
   ChevronRight,
   AudioLines,
   FlaskConical,
+  Keyboard,
   Headphones,
   MessageCircle,
   Palette,
@@ -56,6 +57,7 @@ import {
 import { useDiscordStore } from "../stores/discordStore";
 import { useGraphStore } from "../stores/graphStore";
 import { usePhoneRemoteStore } from "../stores/phoneRemoteStore";
+import { KeybindSettings } from "../components/settings/KeybindSettings";
 import {
   SLEEP_TIMER_MAX_MINUTES,
   SLEEP_TIMER_MIN_MINUTES,
@@ -130,6 +132,12 @@ const SETTINGS_SECTIONS = [
     label: "Phone Remote",
     icon: Smartphone,
     keywords: ["phone", "remote", "qr", "controller", "lan"],
+  },
+  {
+    id: "keybinds",
+    label: "Keybinds",
+    icon: Keyboard,
+    keywords: ["keyboard", "shortcuts", "hotkeys", "bindings", "keys"],
   },
   {
     id: "experimental",
@@ -1909,8 +1917,25 @@ export function Settings() {
   const scan = useStore((s) => s.scan);
   const scanProgress = useStore((s) => s.scanProgress);
 
-  const [activeSection, setActiveSection] =
-    useState<SettingsSectionId>("analyzer");
+  const [searchParams] = useSearchParams();
+  const sectionParam = searchParams.get("section");
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(
+    () =>
+      sectionParam &&
+      SETTINGS_SECTIONS.some((section) => section.id === sectionParam)
+        ? (sectionParam as SettingsSectionId)
+        : "analyzer",
+  );
+
+  useEffect(() => {
+    if (
+      sectionParam &&
+      SETTINGS_SECTIONS.some((section) => section.id === sectionParam)
+    ) {
+      setActiveSection(sectionParam as SettingsSectionId);
+    }
+  }, [sectionParam]);
+
   const [folderBusy, setFolderBusy] = useState(false);
   const [removingFolder, setRemovingFolder] = useState<string | null>(null);
   const [folderMessage, setFolderMessage] = useState<{
@@ -2023,6 +2048,7 @@ export function Settings() {
             <MediaServersSection activeSection={activeSection} />
             <DiscordSection activeSection={activeSection} />
             <PhoneRemoteSection activeSection={activeSection} />
+            {activeSection === "keybinds" && <KeybindSettings />}
             <ExperimentalSection activeSection={activeSection} />
             <IntegritySection activeSection={activeSection} />
           </div>

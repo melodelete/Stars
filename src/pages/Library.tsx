@@ -935,6 +935,7 @@ export function Library() {
             <div className="library-search">
               <Search size={13} />
               <input
+                data-shortcut-search="true"
                 placeholder="Search tracks..."
                 value={query}
                 onChange={(event) =>
@@ -1425,6 +1426,7 @@ export function Library() {
             <div className="library-search">
               <Search size={13} />
               <input
+                data-shortcut-search="true"
                 placeholder={`Search ${libView}...`}
                 value={query}
                 onChange={(e) => !isScanning && setQuery(e.target.value)}

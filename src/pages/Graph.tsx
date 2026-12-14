@@ -692,6 +692,7 @@ export function Graph() {
               <div className="graph-search-input">
                 <Search size={14} />
                 <input
+                  data-shortcut-search="true"
                   value={search}
                   onChange={(event) => {
                     setSearch(event.target.value);

@@ -16,11 +16,10 @@ A local music desktop player in Tauri.
 ##  Running
 
 ```bash
+#Install dependecies 
 npm install
-
-# Dev server
+# Dev server for testing
 npm run tauri dev
-
 # Build/Release for your running OS
 npm run tauri build
 ```
@@ -52,6 +51,7 @@ tauri.conf.json         # Tauri v2 config (permissions, window, bundle)
 ## Troubleshooting
 - **TAstra is damaged and can't be opened (MacOS):** 
 ```bash
+# in your terminal!
 xattr -cr /Applications/TAstra.app
 ```
 
@@ -77,9 +77,10 @@ xattr -cr /Applications/TAstra.app
 * **Media Server Support (untested)**
 * **Smart Playlists**
 * **Library Graph**
+* **Keybings**
 
 ## To-Do    
-* **Keybings (Global)**
+
 * **Better Metadata grabbing**
 * **QOL**
 * **Add Widgets to README**

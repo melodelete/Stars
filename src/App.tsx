@@ -54,7 +54,7 @@ import { useDiscordStore } from "./stores/discordStore";
 import { usePhoneRemoteStore } from "./stores/phoneRemoteStore";
 import { usePhoneRemoteCommands } from "./hooks/usePhoneRemoteCommands";
 import { useMediaSession } from "./hooks/useMediaSession";
-import { usePlaybackShortcuts } from "./hooks/usePlaybackShortcuts";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useListeningHistory } from "./hooks/useListeningHistory";
 import { useVisualizerFrames } from "./hooks/useVisualizerFrames";
 import { useMiniPlayerHost } from "./hooks/useMiniPlayerHost";
@@ -187,7 +187,11 @@ export default function App() {
     SCOPE_KINDS.find((scope) => scope === popoutScopeParam) ?? null;
   if (popoutScope) return <ScopePopout scope={popoutScope} />;
 
-  return <MainApp />;
+  return (
+    <BrowserRouter>
+      <MainApp />
+    </BrowserRouter>
+  );
 }
 
 function MainApp() {
@@ -235,7 +239,7 @@ function MainApp() {
     void useDiscordStore.getState().initialize();
     void usePhoneRemoteStore.getState().initialize();
   }, []);
-  usePlaybackShortcuts();
+  useKeyboardShortcuts();
   useListeningHistory();
   useVisualizerFrames();
   useMiniPlayerHost();
@@ -376,7 +380,7 @@ function MainApp() {
   ];
 
   return (
-    <BrowserRouter>
+    <>
       <div
         className={`app-shell${editing ? " is-analyzer-editing" : ""}${IS_MAC ? " is-mac" : ""}`}
         style={{ "--analyzer-height": `${rackHeight}px` } as CSSProperties}
@@ -530,7 +534,7 @@ function MainApp() {
       </div>
 
       <FullscreenMode />
-    </BrowserRouter>
+    </>
   );
 }
 
