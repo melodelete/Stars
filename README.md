@@ -81,7 +81,7 @@ xattr -cr /Applications/TAstra.app
 
 ## To-Do    
 
-* **Better Metadata grabbing**
+* **Metadata editor**
 * **QOL**
 * **Add Widgets to README**
 * **Add Performance stats to README**
