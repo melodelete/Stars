@@ -19,6 +19,8 @@ const DISCORD_CLIENT_ID: &str = "1471059486100815915";
 const OPCODE_HANDSHAKE: u32 = 0;
 const OPCODE_FRAME: u32 = 1;
 const MAX_FIELD_LENGTH: usize = 128;
+const TASTRA_LOGO_URL: &str =
+    "https://raw.githubusercontent.com/melodelete/TAstra/main/public/TAstra-logo-transparent.png";
 
 #[derive(Clone, Debug, Serialize)]
 pub struct DiscordStatus {
@@ -380,6 +382,13 @@ mod tests {
     fn no_track_clears_activity() {
         assert!(build_activity(&PlaybackState::default(), None).is_none());
     }
+
+    #[test]
+    fn activity_uses_tastra_logo_when_cover_is_missing() {
+        let activity = build_activity(&playing_state(), None).expect("activity");
+        assert_eq!(activity["assets"]["large_image"], TASTRA_LOGO_URL);
+        assert_eq!(activity["assets"]["large_text"], "TAstra");
+    }
 }
 
 fn build_activity(state: &PlaybackState, cover_url: Option<&str>) -> Option<Value> {
@@ -442,12 +451,17 @@ fn build_activity(state: &PlaybackState, cover_url: Option<&str>) -> Option<Valu
         }));
     }
 
-    if let Some(cover_url) = cover_url {
-        activity["assets"] = json!({
+    activity["assets"] = if let Some(cover_url) = cover_url {
+        json!({
             "large_image": cover_url,
             "large_text": truncate(album.as_deref().unwrap_or(&title)),
-        });
-    }
+        })
+    } else {
+        json!({
+            "large_image": TASTRA_LOGO_URL,
+            "large_text": "TAstra",
+        })
+    };
 
     Some(activity)
 }
