@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useState,
   useCallback,
   useMemo,
@@ -38,6 +39,13 @@ import {
 import { useMediaServerStore } from "../stores/mediaServerStore";
 import { toQueueTracks } from "../lib/queue";
 import { useNearViewport } from "../hooks/useNearViewport";
+import {
+  isPersistedRecord,
+  loadPersistedUiState,
+  normalizePersistedBoolean,
+  normalizePersistedEnum,
+  savePersistedUiState,
+} from "../lib/persistedUiState";
 import {
   canUseViewTransitions,
   runViewTransition,
@@ -166,6 +174,74 @@ function detailCollapseDistance(element: HTMLElement | null): number {
   return Math.max(0, (expanded || 132) - (collapsed || 58));
 }
 
+const LIBRARY_PREFERENCES_KEY = "stars-library-preferences-v1";
+const LIBRARY_SORT_KEYS = ["title", "artist", "album", "duration"] as const;
+const LIBRARY_SORT_DIRECTIONS = ["asc", "desc"] as const;
+
+interface LibraryPreferences {
+  sourceFilter: string;
+  sortBy: string;
+  sortDirection: "asc" | "desc";
+  visibleColumns: {
+    artist: boolean;
+    album: boolean;
+    codec: boolean;
+  };
+  showSingles: boolean;
+  showCollaborations: boolean;
+}
+
+const DEFAULT_LIBRARY_PREFERENCES: LibraryPreferences = {
+  sourceFilter: "all",
+  sortBy: "title",
+  sortDirection: "asc",
+  visibleColumns: { artist: true, album: true, codec: true },
+  showSingles: true,
+  showCollaborations: false,
+};
+
+function normalizeLibraryPreferences(value: unknown): LibraryPreferences {
+  if (!isPersistedRecord(value)) return DEFAULT_LIBRARY_PREFERENCES;
+  const columns = isPersistedRecord(value.visibleColumns)
+    ? value.visibleColumns
+    : {};
+  const sourceFilter =
+    typeof value.sourceFilter === "string" && value.sourceFilter.trim()
+      ? value.sourceFilter
+      : DEFAULT_LIBRARY_PREFERENCES.sourceFilter;
+  return {
+    sourceFilter,
+    sortBy: normalizePersistedEnum(
+      value.sortBy,
+      LIBRARY_SORT_KEYS,
+      DEFAULT_LIBRARY_PREFERENCES.sortBy,
+    ),
+    sortDirection: normalizePersistedEnum(
+      value.sortDirection,
+      LIBRARY_SORT_DIRECTIONS,
+      DEFAULT_LIBRARY_PREFERENCES.sortDirection,
+    ),
+    visibleColumns: {
+      artist: normalizePersistedBoolean(columns.artist, true),
+      album: normalizePersistedBoolean(columns.album, true),
+      codec: normalizePersistedBoolean(columns.codec, true),
+    },
+    showSingles: normalizePersistedBoolean(value.showSingles, true),
+    showCollaborations: normalizePersistedBoolean(
+      value.showCollaborations,
+      false,
+    ),
+  };
+}
+
+function loadLibraryPreferences(): LibraryPreferences {
+  return loadPersistedUiState(
+    LIBRARY_PREFERENCES_KEY,
+    DEFAULT_LIBRARY_PREFERENCES,
+    normalizeLibraryPreferences,
+  );
+}
+
 export function Library() {
   const tracks = useStore((s) => s.tracks);
   const favoriteTracks = useStore((s) => s.favoriteTracks);
@@ -216,20 +292,28 @@ export function Library() {
     [mediaServers],
   );
 
-  const [sourceFilter, setSourceFilter] = useState("all");
+  const [initialLibraryPreferences] = useState(loadLibraryPreferences);
+  const [sourceFilter, setSourceFilter] = useState(
+    initialLibraryPreferences.sourceFilter,
+  );
   const [query, setQuery] = useState("");
-  const [sortBy, setSortBy] = useState("title");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [sortBy, setSortBy] = useState(initialLibraryPreferences.sortBy);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">(
+    initialLibraryPreferences.sortDirection,
+  );
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState({
-    artist: true,
-    album: true,
-    codec: true,
-  });
+  const [visibleColumns, setVisibleColumns] = useState(
+    initialLibraryPreferences.visibleColumns,
+  );
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [showSingles, setShowSingles] = useState(true);
-  const [showCollaborations, setShowCollaborations] = useState(false);
+  const [showSingles, setShowSingles] = useState(
+    initialLibraryPreferences.showSingles,
+  );
+  const [showCollaborations, setShowCollaborations] = useState(
+    initialLibraryPreferences.showCollaborations,
+  );
+  const [mediaServersChecked, setMediaServersChecked] = useState(false);
   const trackListRef = useRef<HTMLDivElement>(null);
   const detailHeaderRef = useRef<HTMLElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -245,6 +329,22 @@ export function Library() {
   const artistImageControlRef = useRef<HTMLDivElement>(null);
   const artistImageInputRef = useRef<HTMLInputElement>(null);
   const lastScanRefreshRef = useRef<string | null>(null);
+  const viewScrollPositionsRef = useRef<
+    Record<
+      string,
+      { top: number; anchorKey: string | null; anchorTop: number | null }
+    >
+  >({});
+  const pendingScrollRestoreRef = useRef<{
+    top: number;
+    anchorKey: string | null;
+    anchorTop: number | null;
+  } | null>(null);
+  const detailWasOpenRef = useRef(false);
+  const listSortSnapshotRef = useRef<{
+    sortBy: typeof sortBy;
+    sortDirection: typeof sortDirection;
+  } | null>(null);
 
   useEffect(() => {
     if (trackListRef.current)
@@ -252,10 +352,17 @@ export function Library() {
   }, []);
 
   useEffect(() => {
-    void loadMediaServers();
+    let cancelled = false;
+    void loadMediaServers().finally(() => {
+      if (!cancelled) setMediaServersChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadMediaServers]);
 
   useEffect(() => {
+    if (!mediaServersChecked) return;
     if (
       sourceFilter !== "all" &&
       sourceFilter !== "local" &&
@@ -263,7 +370,7 @@ export function Library() {
     ) {
       setSourceFilter("all");
     }
-  }, [sourceFilter, sourceNames]);
+  }, [mediaServersChecked, sourceFilter, sourceNames]);
 
   useEffect(() => {
     if (!queueNotice) return;
@@ -439,16 +546,115 @@ export function Library() {
   ]);
 
   useEffect(() => {
-    setDetailCollapsed(false);
-    setArtistImageMenuOpen(false);
-    if (trackListRef.current) trackListRef.current.scrollTop = 0;
-    setScrollTop(0);
-  }, [detail?.kind, detail?.title]);
+    if (detail) return;
+    savePersistedUiState(LIBRARY_PREFERENCES_KEY, {
+      sourceFilter,
+      sortBy,
+      sortDirection,
+      visibleColumns,
+      showSingles,
+      showCollaborations,
+    } satisfies LibraryPreferences);
+  }, [
+    detail,
+    showCollaborations,
+    showSingles,
+    sortBy,
+    sortDirection,
+    sourceFilter,
+    visibleColumns,
+  ]);
 
   useEffect(() => {
-    if (trackListRef.current) trackListRef.current.scrollTop = 0;
-    setScrollTop(0);
-  }, [libView, categoryFilter]);
+    const hasDetail = Boolean(detail);
+    const wasDetailOpen = detailWasOpenRef.current;
+    detailWasOpenRef.current = hasDetail;
+
+    if (hasDetail) {
+      if (!wasDetailOpen) {
+        listSortSnapshotRef.current = { sortBy, sortDirection };
+      }
+      setDetailCollapsed(false);
+      setArtistImageMenuOpen(false);
+      return;
+    }
+
+    if (!hasDetail && wasDetailOpen) {
+      const snapshot = listSortSnapshotRef.current;
+      listSortSnapshotRef.current = null;
+      if (snapshot) {
+        setSortBy(snapshot.sortBy);
+        setSortDirection(snapshot.sortDirection);
+      }
+      setDetailCollapsed(false);
+      setArtistImageMenuOpen(false);
+    }
+  }, [detail?.kind, detail?.title]);
+
+  const detailKey = detail ? `${detail.kind}:${detail.title}` : null;
+
+  useLayoutEffect(() => {
+    const container = trackListRef.current;
+    if (!container) return;
+    const pending = pendingScrollRestoreRef.current;
+    pendingScrollRestoreRef.current = null;
+
+    // The detail page always opens at the top.
+    if (detail) {
+      container.scrollTop = 0;
+      setScrollTop(0);
+      return;
+    }
+
+    // No saved spot (e.g. changing tabs): start at the top.
+    if (pending === null) {
+      container.scrollTop = 0;
+      setScrollTop(0);
+      return;
+    }
+
+    // Restore the exact pixel offset and pin the clicked card to the same
+    // viewport offset so layout differences cannot shift where you land.
+    let frame = 0;
+    let attempts = 0;
+    const applyExactScroll = () => {
+      container.scrollTop = pending.top;
+      let matched = Math.abs(container.scrollTop - pending.top) <= 0.5;
+      if (pending.anchorKey && pending.anchorTop !== null) {
+        const anchor = Array.from(
+          container.querySelectorAll<HTMLElement>("[data-library-item-key]"),
+        ).find((element) => element.dataset.libraryItemKey === pending.anchorKey);
+        if (anchor) {
+          const containerRect = container.getBoundingClientRect();
+          const anchorRect = anchor.getBoundingClientRect();
+          const currentAnchorTop =
+            anchorRect.top - containerRect.top + container.scrollTop;
+          const delta = currentAnchorTop - pending.anchorTop;
+          if (Math.abs(delta) > 0.5) {
+            const maxScroll = Math.max(
+              0,
+              container.scrollHeight - container.clientHeight,
+            );
+            container.scrollTop = Math.max(
+              0,
+              Math.min(maxScroll, container.scrollTop + delta),
+            );
+          }
+          matched = Math.abs(delta) <= 0.5;
+        }
+      }
+      if (!matched && attempts < 8) {
+        attempts += 1;
+        frame = requestAnimationFrame(applyExactScroll);
+        return;
+      }
+      setScrollTop(container.scrollTop);
+    };
+    applyExactScroll();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [libView, categoryFilter, detailKey]);
 
   const viewTransitionsAvailable = canUseViewTransitions();
 
@@ -483,6 +689,25 @@ export function Library() {
     update();
   };
 
+  const rememberViewScroll = (anchor?: HTMLElement | null) => {
+    const container = trackListRef.current;
+    if (!container || detail) return;
+    let anchorKey: string | null = null;
+    let anchorTop: number | null = null;
+    const key = anchor?.dataset.libraryItemKey;
+    if (anchor && key) {
+      const containerRect = container.getBoundingClientRect();
+      const anchorRect = anchor.getBoundingClientRect();
+      anchorKey = key;
+      anchorTop = anchorRect.top - containerRect.top + container.scrollTop;
+    }
+    viewScrollPositionsRef.current[libView] = {
+      top: container.scrollTop,
+      anchorKey,
+      anchorTop,
+    };
+  };
+
   const runPreparedLibraryTransition = (
     prepare: () => Promise<() => void>,
     direction: "forward" | "backward",
@@ -506,12 +731,14 @@ export function Library() {
       });
   };
 
-  const closeDetail = () =>
-    selectView(
-      detail?.kind === "album" ? "albums" : "artists",
-      "backward",
-      "context",
-    );
+  const closeDetail = () => {
+    const targetView = detail?.kind === "album" ? "albums" : "artists";
+    const snapshot = listSortSnapshotRef.current;
+    listSortSnapshotRef.current = null;
+    pendingScrollRestoreRef.current =
+      viewScrollPositionsRef.current[targetView] ?? null;
+    selectView(targetView, "backward", "context", snapshot);
+  };
 
   const handleDetailPlay = () => {
     const filtered = filterTracksBySource(tracks);
@@ -575,7 +802,14 @@ export function Library() {
     const container = trackListRef.current;
     if (!container) return;
     setScrollTop(container.scrollTop);
-    if (!detail) return;
+    if (!detail) {
+      viewScrollPositionsRef.current[libView] = {
+        top: container.scrollTop,
+        anchorKey: null,
+        anchorTop: null,
+      };
+      return;
+    }
     const distance = detailCollapseDistance(detailHeaderRef.current);
     const maxScrollTop = Math.max(
       0,
@@ -598,6 +832,10 @@ export function Library() {
       | "favorites",
     direction?: "forward" | "backward",
     scope: "tab" | "context" = "tab",
+    restoredSort?: {
+      sortBy: typeof sortBy;
+      sortDirection: typeof sortDirection;
+    } | null,
   ) => {
     if (scope === "tab" && view === libView) return;
     const nextDirection =
@@ -609,8 +847,13 @@ export function Library() {
         setLibraryView(view);
         setCategoryFilter(null);
         setSelectedArtist(null);
-        setSortBy("title");
-        setSortDirection("asc");
+        if (scope === "tab") {
+          setSortBy("title");
+          setSortDirection("asc");
+        } else if (restoredSort) {
+          setSortBy(restoredSort.sortBy);
+          setSortDirection(restoredSort.sortDirection);
+        }
         setIsBrowsingAlbum(false);
       },
       scope,
@@ -1623,11 +1866,13 @@ export function Library() {
               return (
                 <div
                   key={album.id}
+                  data-library-item-key={`album:${JSON.stringify([album.title, album.album_artist ?? null])}`}
                   className={`album-card${isScanning ? " disabled" : ""}`}
                   onClick={
                     isScanning
                       ? undefined
-                      : () =>
+                      : (event) => {
+                          rememberViewScroll(event.currentTarget);
                           runPreparedLibraryTransition(async () => {
                             const albumTracks = await libraryAlbumTracks(
                               album.title,
@@ -1644,7 +1889,8 @@ export function Library() {
                                 filterTracksBySource(albumTracks),
                               );
                             };
-                          }, "forward")
+                          }, "forward");
+                        }
                   }
                 >
                   <LazyCover
@@ -1709,11 +1955,13 @@ export function Library() {
               return (
                 <div
                   key={artist.name}
+                  data-library-item-key={`artist:${artist.name}`}
                   className={`album-card artist-card${isScanning ? " disabled" : ""}`}
                   onClick={
                     isScanning
                       ? undefined
-                      : () =>
+                      : (event) => {
+                          rememberViewScroll(event.currentTarget);
                           runPreparedLibraryTransition(async () => {
                             const artistTracks = await libraryArtistTracks(
                               artist.name,
@@ -1729,7 +1977,8 @@ export function Library() {
                                 filterTracksBySource(artistTracks),
                               );
                             };
-                          }, "forward")
+                          }, "forward");
+                        }
                   }
                 >
                   <LazyCover

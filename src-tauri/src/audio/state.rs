@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -281,6 +282,8 @@ pub struct AudioEngineConfig {
     pub sample_rate: u32,
     pub remote_playback:
         Option<Arc<crate::network::media_server::playback::RemotePlaybackResolver>>,
+    /// File used to remember volume, output device, and last playback position.
+    pub state_file: Option<PathBuf>,
 }
 
 impl Default for AudioEngineConfig {
@@ -289,6 +292,7 @@ impl Default for AudioEngineConfig {
             channels: 2,
             sample_rate: 48000,
             remote_playback: None,
+            state_file: None,
         }
     }
 }

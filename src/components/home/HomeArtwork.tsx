@@ -119,7 +119,10 @@ export function HomePlaybackControl({
     <button
       type="button"
       className={`home-playback-control${state.playing || state.pending ? " has-indicator" : ""}`}
-      onClick={onPlay}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPlay();
+      }}
       disabled={state.disabled}
       aria-label={label}
       aria-busy={state.pending}

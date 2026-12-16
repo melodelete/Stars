@@ -81,9 +81,9 @@ xattr -cr /Applications/Stars.app
 * **Metadata editor** 
 
 ## To-Do    
-* **QOL**
 * **Add Widgets to README**
 * **Add Performance stats to README**
+* **Optimize**
 
 ## License
 This project is licensed under the GNU General Public License v3.0. See LICENSE for the full text.

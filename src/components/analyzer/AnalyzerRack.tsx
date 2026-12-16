@@ -415,6 +415,7 @@ export function AnalyzerRack() {
                     onDragStart={(event) => {
                       if (!editing) return;
                       event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", scope);
                       setDragging({ scope, fromHidden: false });
                       state.setHoveredScope(scope);
                     }}
@@ -754,6 +755,7 @@ export function AnalyzerRack() {
                   draggable
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", scope);
                     setDragging({ scope, fromHidden: true });
                   }}
                   onDragEnd={resetDrag}

@@ -17,6 +17,7 @@
 
 .settings-segmented {
   display: inline-flex;
+  justify-self: end;
   overflow: hidden;
   border: 1px solid var(--theme-border);
   border-radius: 6px;

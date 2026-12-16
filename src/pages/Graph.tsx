@@ -25,6 +25,7 @@ import {
 } from "../lib/api";
 import { useGraphStore } from "../stores/graphStore";
 import { useStore } from "../store";
+import { usePersistedUiState } from "../lib/persistedUiState";
 
 type GraphMode = "full" | "focus";
 
@@ -232,7 +233,14 @@ export function Graph() {
   const [mode, setMode] = useState<GraphMode>("full");
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [focusLimit, setFocusLimit] = useState(DEFAULT_FOCUS_LIMIT);
-  const [edgeStrength, setEdgeStrength] = useState(2);
+  const [edgeStrength, setEdgeStrength] = usePersistedUiState(
+    "stars-graph-edge-strength-v1",
+    2,
+    (value) => {
+      if (typeof value !== "number" || !Number.isFinite(value)) return 2;
+      return Math.min(5, Math.max(1, Math.round(value)));
+    },
+  );
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");

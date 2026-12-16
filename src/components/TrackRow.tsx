@@ -12,7 +12,7 @@ import {
   Search,
   SkipForward,
 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatTime } from "../components/ui";
 import { useStore } from "../store";
 import { useAudioControls } from "@/hooks/useAudioEvents";
@@ -62,6 +62,11 @@ export function TrackRow({
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
   const openMetadataEditor = useMetadataEditorStore((state) => state.open);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [actionsMenuPosition, setActionsMenuPosition] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const actionsMenuRef = useRef<HTMLDivElement>(null);
   const [actionMessage, setActionMessage] = useState("");
   const [isHovered, setIsHovered] = useState(false);
   const [playlistPopoverOpen, setPlaylistPopoverOpen] = useState(false);
@@ -119,6 +124,47 @@ export function TrackRow({
       cancelled = true;
     };
   }, [playlistPopoverOpen, track.id]);
+
+  useLayoutEffect(() => {
+    if (!actionsOpen || !actionsMenuPosition || !actionsMenuRef.current) {
+      return;
+    }
+    const rect = actionsMenuRef.current.getBoundingClientRect();
+    const maxX = window.innerWidth - rect.width - 8;
+    const maxY = window.innerHeight - rect.height - 8;
+    const x = Math.max(8, Math.min(actionsMenuPosition.x, maxX));
+    const y = Math.max(8, Math.min(actionsMenuPosition.y, maxY));
+    if (x !== actionsMenuPosition.x || y !== actionsMenuPosition.y) {
+      setActionsMenuPosition({ x, y });
+    }
+  }, [actionsMenuPosition, actionsOpen]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        actionsMenuRef.current &&
+        !actionsMenuRef.current.contains(event.target as Node)
+      ) {
+        setActionsOpen(false);
+        setActionsMenuPosition(null);
+        setActionMessage("");
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActionsOpen(false);
+        setActionsMenuPosition(null);
+        setActionMessage("");
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [actionsOpen]);
 
   useEffect(() => {
     if (!playlistPopoverOpen) return;
@@ -238,6 +284,10 @@ export function TrackRow({
           : (event) => {
               event.preventDefault();
               event.stopPropagation();
+              setActionsMenuPosition({
+                x: event.clientX,
+                y: event.clientY,
+              });
               setActionsOpen(true);
             }
       }
@@ -500,7 +550,18 @@ export function TrackRow({
       </span>
       {actionsOpen && (
         <div
+          ref={actionsMenuRef}
           className="track-actions-menu"
+          style={
+            actionsMenuPosition
+              ? {
+                  position: "fixed",
+                  left: actionsMenuPosition.x,
+                  top: actionsMenuPosition.y,
+                  right: "auto",
+                }
+              : undefined
+          }
           onClick={(event) => event.stopPropagation()}
         >
           <span className="track-actions-label">RATING</span>

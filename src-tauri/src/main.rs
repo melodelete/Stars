@@ -29,6 +29,7 @@ fn main() {
     // Create and initialize audio engine
     let audio_engine = AudioEngine::new(AudioEngineConfig {
         remote_playback: Some(Arc::new(RemotePlaybackResolver::new(db.clone()))),
+        state_file: Some(app_paths::data_dir().join("playback.json")),
         ..Default::default()
     });
     audio_engine

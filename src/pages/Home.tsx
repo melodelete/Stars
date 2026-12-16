@@ -3,6 +3,7 @@ import { Shuffle, Clock, Filter } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { useAudioControls } from "@/hooks/useAudioEvents";
+import { normalizePersistedBoolean, usePersistedUiState } from "../lib/persistedUiState";
 import {
   libraryAlbumTracks,
   libraryCounts,
@@ -32,7 +33,11 @@ export function Home() {
   const { playCollection, queueCollection } = useAudioControls();
 
   const [homeDataLoaded, setHomeDataLoaded] = useState(false);
-  const [hideSingles, setHideSingles] = useState(false);
+  const [hideSingles, setHideSingles] = usePersistedUiState(
+    "stars-home-hide-singles-v1",
+    false,
+    (value) => normalizePersistedBoolean(value, false),
+  );
   const [libraryTotals, setLibraryTotals] = useState<LibraryCounts | null>(
     null,
   );

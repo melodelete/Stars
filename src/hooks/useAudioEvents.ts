@@ -174,6 +174,9 @@ export function useAudioEvents() {
             sampleRate: state.sample_rate,
             nativeStatus: state.native_status,
           });
+          if (state.device_id) {
+            useAudioStore.getState().setSelectedDevice(state.device_id);
+          }
         }
 
         // Subscribe to audio events

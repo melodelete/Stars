@@ -7,16 +7,13 @@ import {
   Database,
   ChevronRight,
   AudioLines,
+  Plug,
   FlaskConical,
   Keyboard,
   Headphones,
-  MessageCircle,
   Palette,
-  Server,
   Trash2,
   ShieldCheck,
-  Smartphone,
-  Timer,
 } from "lucide-react";
 import { useStore } from "../store";
 import { pickMusicFolders } from "../lib/folderPicker";
@@ -90,12 +87,6 @@ const SETTINGS_SECTIONS = [
     ],
   },
   {
-    id: "sleep",
-    label: "Sleep Timer",
-    icon: Timer,
-    keywords: ["sleep", "timer", "stop", "pause", "bedtime"],
-  },
-  {
     id: "analyzer",
     label: "Analyzer",
     icon: AudioLines,
@@ -105,33 +96,36 @@ const SETTINGS_SECTIONS = [
     id: "library",
     label: "Library",
     icon: Database,
-    keywords: ["folders", "scan", "music", "metadata", "artist", "ratings"],
-  },
-  {
-    id: "servers",
-    label: "Media Servers",
-    icon: Server,
     keywords: [
+      "folders",
+      "scan",
+      "music",
+      "metadata",
+      "artist",
+      "ratings",
+      "servers",
+      "media servers",
       "jellyfin",
       "plex",
       "subsonic",
-      "navidrome",
-      "stream",
-      "remote",
-      "server",
+      "integrity",
+      "flac",
     ],
   },
   {
-    id: "discord",
-    label: "Discord",
-    icon: MessageCircle,
-    keywords: ["discord", "rich presence", "rpc", "status"],
-  },
-  {
-    id: "remote",
-    label: "Phone Remote",
-    icon: Smartphone,
-    keywords: ["phone", "remote", "qr", "controller", "lan"],
+    id: "integrations",
+    label: "Integrations",
+    icon: Plug,
+    keywords: [
+      "sleep",
+      "timer",
+      "discord",
+      "rich presence",
+      "phone",
+      "remote",
+      "qr",
+      "lan",
+    ],
   },
   {
     id: "keybinds",
@@ -144,12 +138,6 @@ const SETTINGS_SECTIONS = [
     label: "Experimental",
     icon: FlaskConical,
     keywords: ["graph", "library graph", "collaboration", "artists", "beta"],
-  },
-  {
-    id: "integrity",
-    label: "Integrity",
-    icon: ShieldCheck,
-    keywords: ["flac", "corrupt", "checksum", "verify", "files"],
   },
 ] as const;
 
@@ -253,7 +241,7 @@ function AppearanceSection({
               Use a fixed color or derive it from the current album cover.
             </p>
           </span>
-          <div className="settings-field-control settings-segmented">
+          <div className="settings-segmented">
             {(["theme", "cover-art"] as AccentSource[]).map((source) => (
               <button
                 key={source}
@@ -886,7 +874,7 @@ function SleepTimerSection({
   const [feedback, setFeedback] = useState("");
   const [feedbackError, setFeedbackError] = useState(false);
 
-  if (activeSection !== "sleep") return null;
+  if (activeSection !== "integrations") return null;
 
   const start = (minutes: number) => {
     if (
@@ -1069,7 +1057,7 @@ function MediaServersSection({
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    if (activeSection === "servers") void load();
+    if (activeSection === "library") void load();
   }, [activeSection, load]);
 
   useEffect(() => {
@@ -1085,7 +1073,7 @@ function MediaServersSection({
     };
   }, [setProgress]);
 
-  if (activeSection !== "servers") return null;
+  if (activeSection !== "library") return null;
 
   const setField = <Key extends keyof MediaServerFormState>(
     key: Key,
@@ -1404,7 +1392,7 @@ function DiscordSection({
   const setEnabled = useDiscordStore((state) => state.setEnabled);
   const refreshStatus = useDiscordStore((state) => state.refreshStatus);
 
-  if (activeSection !== "discord") return null;
+  if (activeSection !== "integrations") return null;
 
   return (
     <section className="settings-section">
@@ -1481,12 +1469,12 @@ function PhoneRemoteSection({
   const revoke = usePhoneRemoteStore((state) => state.revoke);
 
   useEffect(() => {
-    if (activeSection !== "remote" || !enabled) return;
+    if (activeSection !== "integrations" || !enabled) return;
     const timer = window.setInterval(() => void refresh(), 1500);
     return () => window.clearInterval(timer);
   }, [activeSection, enabled, refresh]);
 
-  if (activeSection !== "remote") return null;
+  if (activeSection !== "integrations") return null;
 
   const pending = status?.pending_requests ?? [];
   const devices = status?.devices ?? [];
@@ -1698,7 +1686,7 @@ function IntegritySection({
   const start = useIntegrityStore((state) => state.start);
   const clear = useIntegrityStore((state) => state.clear);
 
-  if (activeSection !== "integrity") return null;
+  if (activeSection !== "library") return null;
 
   const percent = progress
     ? Math.min(100, (progress.done / Math.max(1, progress.total)) * 100)

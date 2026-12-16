@@ -185,3 +185,51 @@ fn exclusive_path_applies_volume_and_limiter() {
     assert!(chunk[0] < 1.0);
     assert!(chunk[0] > 0.89);
 }
+
+
+#[test]
+fn persisted_playback_roundtrips_volume_device_track_and_progress() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "stars-playback-state-test-{unique}-{}",
+        std::process::id()
+    ));
+    let path = dir.join("playback.json");
+    let saved = PersistedPlayback {
+        volume: 0.42,
+        device_id: Some("device-1".to_string()),
+        track_path: Some("/music/song.flac".to_string()),
+        position_sec: 83.5,
+    };
+    assert!(save_persisted_playback(&path, &saved));
+    assert_eq!(load_persisted_playback(&path), Some(saved));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn persisted_playback_sanitizes_invalid_values_and_old_files() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!(
+        "stars-playback-state-invalid-test-{unique}-{}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("playback.json");
+    fs::write(
+        &path,
+        r#"{"volume":4.5,"device_id":"  ","track_path":" ","position_sec":-3}"#,
+    )
+    .unwrap();
+    let loaded = load_persisted_playback(&path).unwrap();
+    assert_eq!(loaded.volume, 1.0);
+    assert_eq!(loaded.device_id, None);
+    assert_eq!(loaded.track_path, None);
+    assert_eq!(loaded.position_sec, 0.0);
+    let _ = fs::remove_dir_all(dir);
+}

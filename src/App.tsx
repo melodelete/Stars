@@ -20,7 +20,6 @@ import {
   Network,
   PictureInPicture2,
   Settings as SettingsIconComponent,
-  SlidersHorizontal,
   Square,
   X,
 } from "lucide-react";
@@ -205,13 +204,10 @@ function MainApp() {
   const miniVisualizer = useVisualizerStore((state) => state.miniVisualizer);
   const rackHeight = useVisualizerStore((state) => state.rackHeight);
   const editing = useVisualizerStore((state) => state.editing);
+  const toggleEditing = useVisualizerStore((state) => state.toggleEditing);
   const spectrumSettings = useVisualizerStore(
     (state) => state.settingsByScope.spectrum,
   );
-  const setMasterEnabled = useVisualizerStore(
-    (state) => state.setMasterEnabled,
-  );
-  const toggleEditing = useVisualizerStore((state) => state.toggleEditing);
 
   const outputMode = useAudioStore((state) => state.outputMode);
   const eqBands = useAudioStore((state) => state.bands);
@@ -373,7 +369,6 @@ function MainApp() {
     { id: "home", label: "Home", icon: <Grid2X2 size={18} /> },
     { id: "library", label: "Library", icon: <BookOpen size={18} /> },
     { id: "playlists", label: "Playlists", icon: <ListMusic size={18} /> },
-    { id: "eq", label: "Equalizer", icon: <SlidersHorizontal size={18} /> },
     { id: "stats", label: "Stats", icon: <BarChart3 size={18} /> },
     ...(graphEnabled
       ? [{ id: "graph", label: "Graph", icon: <Network size={18} /> }]
@@ -502,18 +497,10 @@ function MainApp() {
 
           <div className="app-content">
             <main className="app-main">
-              {masterEnabled ? (
+              {masterEnabled && (
                 <div className="analyzer-rack-shell">
                   <AnalyzerRack />
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="analyzer-rack-toggle analyzer-rack-restore-toggle"
-                  onClick={() => setMasterEnabled(true)}
-                >
-                  Show analyzer
-                </button>
               )}
               <div className="route-content">
                 <Routes>

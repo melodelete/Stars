@@ -7,10 +7,9 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
-  Headphones,
   Heart,
   ListMusic,
   Maximize2,
@@ -22,7 +21,6 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -51,6 +49,7 @@ export function PlayerBar() {
   const shuffle = useAudioStore((store) => store.shuffle);
   const repeat = useAudioStore((store) => store.repeat);
   const nowPlayingSubtitle = useAudioStore((store) => store.nowPlayingSubtitle);
+  const navigate = useNavigate();
   const openFullscreen = useFullscreenStore((store) => store.setOpen);
   const devices = useAudioStore((store) => store.devices);
   const selectedDeviceId = useAudioStore((store) => store.selectedDeviceId);
@@ -82,7 +81,9 @@ export function PlayerBar() {
   const [libraryMeta, setLibraryMeta] = useState<{
     id: number | null;
     title: string | null;
+    artist: string | null;
     album: string | null;
+    albumArtist: string | null;
     duration: number | null;
   } | null>(null);
   const [scrubPosition, setScrubPosition] = useState<number | null>(null);
@@ -123,7 +124,9 @@ export function PlayerBar() {
           setLibraryMeta({
             id: result.id,
             title: result.title,
+            artist: result.artist,
             album: result.album,
+            albumArtist: result.album_artist,
             duration: result.duration_sec,
           });
         }
@@ -252,11 +255,58 @@ export function PlayerBar() {
     );
   }, [favorite, libraryTrackId, setTrackFavorite]);
 
+  const resolvedArtist = trackPath
+    ? track?.artist?.trim() ||
+      queueTrack?.artist?.trim() ||
+      libraryMeta?.artist?.trim() ||
+      null
+    : null;
+  const resolvedAlbum = trackPath
+    ? track?.album?.trim() ||
+      queueTrack?.album?.trim() ||
+      libraryMeta?.album?.trim() ||
+      null
+    : null;
+  const displayArtist =
+    resolvedArtist || (trackPath ? "Unknown artist" : "No track selected");
+  const canOpenArtist = Boolean(trackPath && resolvedArtist);
+  const canOpenAlbum = Boolean(
+    trackPath &&
+      nowPlayingSubtitle === "album" &&
+      resolvedAlbum,
+  );
   const displayTitle =
     track?.title?.trim() ||
     queueTrack?.title?.trim() ||
     libraryMeta?.title?.trim() ||
     (trackPath ? fileName(trackPath) : "Nothing playing");
+
+  const openArtistPage = useCallback(() => {
+    if (!resolvedArtist) return;
+    void useStore
+      .getState()
+      .fetchArtistTracks(resolvedArtist)
+      .then((tracks) => {
+        if (tracks.length > 0) navigate("/library");
+      })
+      .catch((error: unknown) =>
+        console.error("Could not open artist page", error),
+      );
+  }, [navigate, resolvedArtist]);
+
+  const openAlbumPage = useCallback(() => {
+    if (!resolvedAlbum) return;
+    const albumArtist = libraryMeta?.albumArtist?.trim() || resolvedArtist || undefined;
+    void useStore
+      .getState()
+      .fetchAlbumTracks(resolvedAlbum, albumArtist)
+      .then((tracks) => {
+        if (tracks.length > 0) navigate("/library");
+      })
+      .catch((error: unknown) =>
+        console.error("Could not open album page", error),
+      );
+  }, [libraryMeta?.albumArtist, navigate, resolvedAlbum, resolvedArtist]);
 
   const deviceName =
     devices.find((device) => device.id === selectedDeviceId)?.name ||
@@ -314,9 +364,34 @@ export function PlayerBar() {
           <div className="dock-track-title" title={displayTitle}>
             {displayTitle}
           </div>
-          <div className="dock-track-artist" title={subtitle}>
-            {subtitle}
-          </div>
+          {canOpenArtist ? (
+            <button
+              type="button"
+              className="dock-track-link dock-track-artist"
+              title={`Open ${displayArtist} in Library`}
+              onClick={openArtistPage}
+            >
+              {displayArtist}
+            </button>
+          ) : (
+            <div className="dock-track-artist" title={displayArtist}>
+              {displayArtist}
+            </div>
+          )}
+          {canOpenAlbum ? (
+            <button
+              type="button"
+              className="dock-track-link dock-track-subtitle"
+              title={`Open ${subtitle} in Library`}
+              onClick={openAlbumPage}
+            >
+              {subtitle}
+            </button>
+          ) : (
+            <div className="dock-track-subtitle" title={subtitle}>
+              {subtitle}
+            </div>
+          )}
         </div>
         <button
           type="button"
@@ -499,22 +574,6 @@ export function PlayerBar() {
           <span className="volume-percent">{volumePercent}%</span>
         </div>
 
-        <Link
-          to="/settings"
-          className="dock-tool-link dock-device"
-          title="Audio output settings"
-          aria-label="Audio output settings"
-        >
-          <Headphones size={17} />
-        </Link>
-        <Link
-          to="/eq"
-          className="dock-tool-link"
-          title="Equalizer"
-          aria-label="Equalizer"
-        >
-          <SlidersHorizontal size={17} />
-        </Link>
         <button
           type="button"
           className={`dock-tool-link${lyricsOpen ? " active" : ""}`}

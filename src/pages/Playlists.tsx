@@ -39,6 +39,10 @@ import {
 } from "../lib/dynamicPlaylist";
 import { useAudioControls } from "../hooks/useAudioEvents";
 import {
+  isPersistedRecord,
+  usePersistedUiState,
+} from "../lib/persistedUiState";
+import {
   BUILTIN_PLAYLIST_IDS,
   FAVORITES_PLAYLIST_ID,
   libraryImportPlaylist,
@@ -91,6 +95,16 @@ const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
   { key: "play_count", label: "Play Count" },
   { key: "rating", label: "Rating" },
 ];
+
+function normalizePlaylistSortState(value: unknown): SortState {
+  if (!isPersistedRecord(value) || typeof value.key !== "string") return null;
+  const key = SORT_OPTIONS.find((option) => option.key === value.key)?.key;
+  if (!key) return null;
+  return {
+    key,
+    direction: value.direction === "desc" ? "desc" : "asc",
+  };
+}
 
 function normalizeSortText(value: string | null | undefined): string {
   return (value ?? "").trim();
@@ -313,7 +327,11 @@ export function Playlists() {
   );
   const [playlistSearchQuery, setPlaylistSearchQuery] = useState("");
   const [trackSearchQuery, setTrackSearchQuery] = useState("");
-  const [sortState, setSortState] = useState<SortState>(null);
+  const [sortState, setSortState] = usePersistedUiState<SortState>(
+    "stars-playlist-sort-v1",
+    null,
+    normalizePlaylistSortState,
+  );
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [isSmartEditorOpen, setIsSmartEditorOpen] = useState(false);
@@ -512,7 +530,6 @@ export function Playlists() {
     );
     setIsPlaylistBrowser(true);
     setTrackSearchQuery("");
-    setSortState(null);
     if (fromSidebar) {
       clearSelectedPlaylist();
       navigate(-1);

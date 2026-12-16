@@ -2128,27 +2128,28 @@ impl LibraryDb {
 
         let conn = self.conn.lock().unwrap();
         let mut statement = conn.prepare(
-            "SELECT s.track_id, s.track_path, s.track_title, s.track_artist, s.track_album,
+            "SELECT s.track_path, s.track_title, s.track_artist, s.track_album,
                     s.last_observed_at, s.listened_seconds, s.qualified,
-                    t.artist, t.album, t.art_path
+                    t.id, t.title, t.artist, t.album, t.art_path
              FROM listening_sessions s
-             LEFT JOIN tracks t ON t.id = s.track_id
+             LEFT JOIN tracks t ON t.path = s.track_path
              WHERE s.last_observed_at >= ?1 AND s.listened_seconds > 0",
         )?;
         let rows = statement
             .query_map(params![start_at], |row| {
                 Ok((
-                    row.get::<_, Option<i64>>(0)?,
-                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
                     row.get::<_, Option<String>>(2)?,
                     row.get::<_, Option<String>>(3)?,
-                    row.get::<_, Option<String>>(4)?,
-                    row.get::<_, i64>(5)?,
-                    row.get::<_, f64>(6)?,
-                    row.get::<_, i64>(7)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, f64>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, Option<i64>>(7)?,
                     row.get::<_, Option<String>>(8)?,
                     row.get::<_, Option<String>>(9)?,
                     row.get::<_, Option<String>>(10)?,
+                    row.get::<_, Option<String>>(11)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -2177,7 +2178,6 @@ impl LibraryDb {
         let mut ranked_paths = HashSet::new();
 
         for (
-            db_id,
             path,
             snapshot_title,
             snapshot_artist,
@@ -2185,6 +2185,8 @@ impl LibraryDb {
             observed_at,
             seconds,
             qualified,
+            current_id,
+            current_title,
             current_artist,
             current_album,
             art_path,
@@ -2196,13 +2198,13 @@ impl LibraryDb {
             let album = current_album
                 .or(snapshot_album)
                 .unwrap_or_else(|| "Unknown".to_string());
-            let title = snapshot_title.unwrap_or_else(|| {
+            let title = current_title.or(snapshot_title).unwrap_or_else(|| {
                 Path::new(&path)
                     .file_stem()
                     .map(|value| value.to_string_lossy().to_string())
                     .unwrap_or_else(|| "Unknown".to_string())
             });
-            let available = db_id.is_some();
+            let available = current_id.is_some();
 
             summary_seconds += seconds;
             summary_plays += qualified;
@@ -2221,7 +2223,7 @@ impl LibraryDb {
                 .entry(path.clone())
                 .or_insert_with(|| TrackAggregate {
                     track: Track {
-                        id: db_id.unwrap_or(-1),
+                        id: current_id.unwrap_or(-1),
                         path: path.clone(),
                         title: Some(title.clone()),
                         artist: Some(artist.clone()),
@@ -2249,11 +2251,13 @@ impl LibraryDb {
             artist_entry.plays += qualified;
             artist_entry.seconds += seconds;
             artist_entry.available |= available;
-            if artist_entry.art_path.is_none() {
-                artist_entry.art_path = art_path.clone();
-            }
-            if artist_entry.path.is_none() {
+            if artist_entry.path.is_none()
+                || (art_path.is_some() && artist_entry.art_path.is_none())
+            {
                 artist_entry.path = Some(path.clone());
+                if art_path.is_some() {
+                    artist_entry.art_path = art_path.clone();
+                }
             }
 
             let album_key = format!("{}\u{0}{}", artist, album);
@@ -2263,11 +2267,13 @@ impl LibraryDb {
             album_entry.2.plays += qualified;
             album_entry.2.seconds += seconds;
             album_entry.2.available |= available;
-            if album_entry.2.art_path.is_none() {
-                album_entry.2.art_path = art_path.clone();
-            }
-            if album_entry.2.path.is_none() {
+            if album_entry.2.path.is_none()
+                || (art_path.is_some() && album_entry.2.art_path.is_none())
+            {
                 album_entry.2.path = Some(path.clone());
+                if art_path.is_some() {
+                    album_entry.2.art_path = art_path.clone();
+                }
             }
         }
 
@@ -2327,15 +2333,20 @@ impl LibraryDb {
 
         let mut top_albums: Vec<RankedAlbum> = album_aggregates
             .into_values()
-            .map(|(id, album, entry)| RankedAlbum {
-                id,
-                name: album.clone(),
-                artist: album.split('\u{0}').next().unwrap_or("Unknown").to_string(),
-                play_count: entry.plays,
-                listened_seconds: entry.seconds,
-                art_path: entry.art_path,
-                path: entry.path,
-                available: entry.available,
+            .map(|(id, album, entry)| {
+                let mut key_parts = id.split('\u{0}');
+                let artist = key_parts.next().unwrap_or("Unknown").to_string();
+                let name = key_parts.next().unwrap_or(&album).to_string();
+                RankedAlbum {
+                    id,
+                    name,
+                    artist,
+                    play_count: entry.plays,
+                    listened_seconds: entry.seconds,
+                    art_path: entry.art_path,
+                    path: entry.path,
+                    available: entry.available,
+                }
             })
             .collect();
         top_albums.sort_by(|a, b| {
@@ -3679,6 +3690,67 @@ mod tests {
             ))
             .is_err()
         );
+
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn dashboard_joins_current_tracks_by_path_and_keeps_album_artist() -> anyhow::Result<()> {
+        let unique = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "stars-listening-dashboard-mixup-test-{}-{unique}.sqlite",
+            std::process::id()
+        ));
+        let db = LibraryDb::open(&path)?;
+        let now = now_ms();
+        {
+            let conn = db.conn.lock().unwrap();
+            conn.execute_batch(&format!(
+                "INSERT INTO tracks (id, path, title, artist, album, duration_sec, art_path) VALUES
+                    (1, '/music/other.flac', 'Other', 'Other Artist', 'Other Album', 200, NULL),
+                    (2, '/music/song.flac', 'Current Title', 'Current Artist', 'Current Album', 180, '/cache/song.jpg');
+                 INSERT INTO listening_sessions (
+                    session_key, generation, track_id, track_path, track_title, track_artist,
+                    track_album, started_at, last_observed_at, listened_seconds, qualified
+                 ) VALUES
+                    ('stale-id', 1, 1, '/music/song.flac', 'Old Title', 'Old Artist',
+                     'Old Album', {0}, {0}, 120, 1);",
+                now
+            ))?;
+            conn.execute(
+                "INSERT INTO listening_history_meta (key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![LISTENING_STARTED_AT_KEY, now.to_string()],
+            )?;
+        }
+
+        let dashboard =
+            db.listening_stats_dashboard(Some("all".to_string()), Some("plays".to_string()))?;
+        assert_eq!(dashboard.top_tracks.len(), 1);
+        assert_eq!(dashboard.top_tracks[0].track.id, 2);
+        assert_eq!(
+            dashboard.top_tracks[0].track.title.as_deref(),
+            Some("Current Title")
+        );
+        assert_eq!(
+            dashboard.top_tracks[0].track.artist.as_deref(),
+            Some("Current Artist")
+        );
+        assert_eq!(dashboard.top_albums.len(), 1);
+        assert_eq!(dashboard.top_albums[0].name, "Current Album");
+        assert_eq!(dashboard.top_albums[0].artist, "Current Artist");
+        assert_eq!(dashboard.top_albums[0].path.as_deref(), Some("/music/song.flac"));
+        assert_eq!(dashboard.top_artists.len(), 1);
+        assert_eq!(dashboard.top_artists[0].name, "Current Artist");
+        assert_eq!(dashboard.top_artists[0].path.as_deref(), Some("/music/song.flac"));
 
         drop(db);
         for suffix in ["", "-wal", "-shm"] {

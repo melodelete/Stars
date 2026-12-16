@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
-use std::fs::File;
-use std::path::PathBuf;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
+use serde::{Deserialize, Serialize};
 use rubato::{
     Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
 };
@@ -128,6 +129,69 @@ impl DecoderThread {
     }
 }
 
+fn default_persisted_volume() -> f32 {
+    1.0
+}
+
+/// Remembered playback settings restored on the next launch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct PersistedPlayback {
+    #[serde(default = "default_persisted_volume")]
+    volume: f32,
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    track_path: Option<String>,
+    #[serde(default)]
+    position_sec: f64,
+}
+
+impl Default for PersistedPlayback {
+    fn default() -> Self {
+        Self {
+            volume: default_persisted_volume(),
+            device_id: None,
+            track_path: None,
+            position_sec: 0.0,
+        }
+    }
+}
+
+fn load_persisted_playback(path: &Path) -> Option<PersistedPlayback> {
+    let bytes = fs::read(path).ok()?;
+    let mut saved: PersistedPlayback = serde_json::from_slice(&bytes).ok()?;
+    saved.volume = if saved.volume.is_finite() {
+        saved.volume.clamp(0.0, 1.0)
+    } else {
+        default_persisted_volume()
+    };
+    if !saved.position_sec.is_finite() || saved.position_sec < 0.0 {
+        saved.position_sec = 0.0;
+    }
+    saved.device_id = saved.device_id.filter(|id| !id.trim().is_empty());
+    saved.track_path = saved.track_path.filter(|path| !path.trim().is_empty());
+    Some(saved)
+}
+
+fn save_persisted_playback(path: &Path, playback: &PersistedPlayback) -> bool {
+    let Ok(bytes) = serde_json::to_vec(playback) else {
+        return false;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let temp_path = path.with_extension("json.tmp");
+    if fs::write(&temp_path, &bytes).is_ok() {
+        if fs::rename(&temp_path, path).is_ok() {
+            return true;
+        }
+        let saved = fs::write(path, &bytes).is_ok();
+        let _ = fs::remove_file(&temp_path);
+        return saved;
+    }
+    false
+}
+
 /// Main audio decoder running on a dedicated thread
 struct AudioDecoder {
     config: AudioEngineConfig,
@@ -188,6 +252,10 @@ struct AudioDecoder {
 
     // Crossfade sources decode into a channel instead of owning an output.
     source_mode: bool,
+
+    // Last persisted playback settings and periodic progress checkpoint.
+    last_persisted_playback: Option<PersistedPlayback>,
+    last_persist_check: Instant,
 }
 
 struct OpenedTrack {
@@ -247,6 +315,8 @@ impl AudioDecoder {
             stereo_upmix: false,
             crossfade: Arc::new(Mutex::new(None)),
             source_mode,
+            last_persisted_playback: None,
+            last_persist_check: Instant::now(),
         }
     }
 
@@ -254,11 +324,7 @@ impl AudioDecoder {
         debug_log!("[DECODER] run() started, initializing output device...");
         // Crossfade sources feed the outgoing decoder's channel instead of a device.
         if !self.source_mode {
-            if let Err(_e) = self.init_output_device(None) {
-                debug_log!("[DECODER] Failed to initialize default audio device: {}", _e);
-            } else {
-                debug_log!("[DECODER] Output device initialized successfully");
-            }
+            self.restore_persisted_playback();
         }
 
         loop {
@@ -267,6 +333,8 @@ impl AudioDecoder {
                 Ok(cmd) => {
                     if let Err(e) = self.handle_command(cmd) {
                         eprintln!("Command error: {:?}", e);
+                    } else {
+                        self.persist_playback(false);
                     }
                 }
                 Err(TryRecvError::Empty) => {}
@@ -285,9 +353,124 @@ impl AudioDecoder {
 
             self.sync_native_status();
 
+            if !self.source_mode
+                && self.last_persist_check.elapsed() >= Duration::from_secs(1)
+            {
+                self.last_persist_check = Instant::now();
+                self.persist_playback(false);
+            }
+
             // Small sleep to prevent busy loop
             thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    fn current_persisted_playback(&self) -> PersistedPlayback {
+        let state = self.shared_state.get_state();
+        let volume = if state.volume.is_finite() {
+            state.volume.clamp(0.0, 1.0)
+        } else {
+            default_persisted_volume()
+        };
+        let position_sec = if state.track_ended || !state.position_sec.is_finite() {
+            0.0
+        } else {
+            state.position_sec.max(0.0)
+        };
+        PersistedPlayback {
+            volume,
+            device_id: state
+                .device_id
+                .clone()
+                .or_else(|| self.current_device_id.clone())
+                .filter(|id| !id.trim().is_empty()),
+            track_path: state
+                .track_path
+                .clone()
+                .filter(|path| !path.trim().is_empty()),
+            position_sec,
+        }
+    }
+
+    fn persist_playback(&mut self, force: bool) {
+        if self.source_mode {
+            return;
+        }
+        let Some(path) = self.config.state_file.clone() else {
+            return;
+        };
+        let snapshot = self.current_persisted_playback();
+        if !force && self.last_persisted_playback.as_ref() == Some(&snapshot) {
+            return;
+        }
+        if save_persisted_playback(&path, &snapshot) {
+            self.last_persisted_playback = Some(snapshot);
+        }
+    }
+
+    fn restore_persisted_playback(&mut self) {
+        let saved = self
+            .config
+            .state_file
+            .as_deref()
+            .and_then(load_persisted_playback);
+        if let Some(saved) = &saved {
+            let volume = saved.volume;
+            if let Ok(mut current) = self.volume.lock() {
+                *current = volume;
+            }
+            self.shared_state.update_state(|state| {
+                state.volume = volume;
+            });
+        }
+
+        let saved_device = saved.as_ref().and_then(|item| item.device_id.clone());
+        if let Err(error) = self.init_output_device(saved_device.clone()) {
+            debug_log!("[DECODER] Failed to initialize saved output device: {}", error);
+            if saved_device.is_some() {
+                if let Err(fallback_error) = self.init_output_device(None) {
+                    debug_log!(
+                        "[DECODER] Failed to initialize default audio device: {}",
+                        fallback_error
+                    );
+                } else {
+                    debug_log!("[DECODER] Output device initialized successfully");
+                }
+            }
+        } else {
+            debug_log!("[DECODER] Output device initialized successfully");
+        }
+
+        if let Some(saved) = saved {
+            if let Some(track_path) = saved.track_path {
+                match self.load_track(track_path.clone(), Some(saved.position_sec), false) {
+                    Ok(()) => {
+                        let state = self.shared_state.get_state();
+                        if state.duration_sec > 0.0
+                            && state.position_sec >= state.duration_sec - 0.25
+                        {
+                            let _ = self.load_track(track_path, Some(0.0), false);
+                        }
+                    }
+                    Err(error) => {
+                        debug_log!("[DECODER] Could not restore last track: {}", error);
+                        self.shared_state.update_state(|state| {
+                            state.playing = false;
+                            state.position_sec = 0.0;
+                            state.duration_sec = 0.0;
+                            state.track_path = None;
+                            state.track_title = None;
+                            state.track_artist = None;
+                            state.track_album = None;
+                            state.track_ended = false;
+                        });
+                    }
+                }
+            }
+        }
+
+        self.last_persist_check = Instant::now();
+        self.persist_playback(true);
     }
 
     fn handle_command(&mut self, cmd: DecoderCommand) -> Result<()> {
@@ -504,6 +687,15 @@ impl AudioDecoder {
     }
 
     fn play_track(&mut self, path: String, start_pos: Option<f64>) -> Result<()> {
+        self.load_track(path, start_pos, true)
+    }
+
+    fn load_track(
+        &mut self,
+        path: String,
+        start_pos: Option<f64>,
+        auto_play: bool,
+    ) -> Result<()> {
         // A new authoritative track cancels any in-progress overlap.
         self.clear_crossfade();
         if !self.source_mode {
@@ -597,12 +789,12 @@ impl AudioDecoder {
         });
 
         // Start new track (for main thread's track-end detection)
-        self.playing.store(true, Ordering::Release);
+        self.playing.store(auto_play, Ordering::Release);
         self.flush_epoch.fetch_add(1, Ordering::AcqRel);
 
         // Update shared state
         self.shared_state.update_state(|state| {
-            state.playing = true;
+            state.playing = auto_play;
             state.position_sec = start_frames as f64 / in_rate as f64;
             state.duration_sec = duration_sec;
             state.track_path = Some(path);

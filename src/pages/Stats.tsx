@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Music2, Share2 } from "lucide-react";
 import { useStore } from "../store";
+import { normalizePersistedEnum, usePersistedUiState } from "../lib/persistedUiState";
 import { useAudioControls } from "../hooks/useAudioEvents";
 import {
   libraryAlbumTracks,
@@ -14,6 +15,8 @@ import {
 
 type StatsRange = ListeningStatsDashboard["range"];
 type StatsMetric = ListeningStatsDashboard["ranking_metric"];
+const STATS_RANGES: readonly StatsRange[] = ["7d", "30d", "1y", "all"];
+const STATS_METRICS: readonly StatsMetric[] = ["plays", "time"];
 
 const RANGE_OPTIONS: ReadonlyArray<{ value: StatsRange; label: string }> = [
   { value: "7d", label: "7D" },
@@ -208,8 +211,16 @@ export function Stats() {
   const { playCollection } = useAudioControls();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState<StatsRange>("30d");
-  const [metric, setMetric] = useState<StatsMetric>("plays");
+  const [range, setRange] = usePersistedUiState<StatsRange>(
+    "stars-stats-range-v1",
+    "30d",
+    (value) => normalizePersistedEnum(value, STATS_RANGES, "30d"),
+  );
+  const [metric, setMetric] = usePersistedUiState<StatsMetric>(
+    "stars-stats-metric-v1",
+    "plays",
+    (value) => normalizePersistedEnum(value, STATS_METRICS, "plays"),
+  );
   const [shareSnapshot, setShareSnapshot] =
     useState<ListeningStatsDashboard | null>(null);
   const checkpointTimeout = useRef<number | null>(null);
@@ -302,7 +313,7 @@ export function Stats() {
   };
 
   const handleOpenAlbum = (album: RankedAlbum) => {
-    void libraryAlbumTracks(album.name).then((tracks) =>
+    void libraryAlbumTracks(album.name, album.artist).then((tracks) =>
       playCollection(tracks),
     );
   };
