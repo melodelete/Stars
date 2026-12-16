@@ -76,6 +76,7 @@ fn main() {
             commands::library_tracks,
             commands::library_track,
             commands::library_artists,
+            commands::library_update_track_metadata,
             commands::library_artist_graph,
             commands::library_counts,
             commands::library_albums,

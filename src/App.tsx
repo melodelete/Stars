@@ -47,6 +47,7 @@ import { MiniPlayer } from "./components/mini/MiniPlayer";
 import { NowPlayingBar } from "./components/NowPlayingBar";
 import { LyricsPanel } from "./components/player/LyricsPanel";
 import { FullscreenMode } from "./components/player/FullscreenMode";
+import { MetadataEditorModal } from "./components/metadata/MetadataEditorModal";
 import { openMiniPlayer } from "./lib/miniPlayerWindow";
 import { useAudioEvents } from "./hooks/useAudioEvents";
 import { useCoverArtAccent } from "./hooks/useCoverArtAccent";
@@ -534,6 +535,7 @@ function MainApp() {
       </div>
 
       <FullscreenMode />
+      <MetadataEditorModal />
     </>
   );
 }

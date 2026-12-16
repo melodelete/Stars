@@ -19,7 +19,7 @@ use symphonia::default::{get_codecs, get_probe};
 use tauri::{AppHandle, Emitter};
 use walkdir::WalkDir;
 
-use crate::tags::{TrackMeta, read_tags};
+use crate::tags::{TagMetadataEdit, TrackMeta, read_tags, write_tags};
 
 const EXTENSIONS: &[&str] = &["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav"];
 const TRACK_METADATA_VERSION: i64 = 3;
@@ -163,6 +163,21 @@ pub struct Track {
     pub duration_sec: Option<i64>,
     pub art_path: Option<String>,
     pub has_lyrics: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackMetadataUpdate {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub genre: Option<String>,
+    pub year: Option<u32>,
+    pub track_no: Option<u32>,
+    pub track_total: Option<u32>,
+    pub disc_no: Option<u32>,
+    pub disc_total: Option<u32>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -785,6 +800,41 @@ impl LibraryDb {
             params![art_path, track_path],
         )?;
         Ok(Some(art_path))
+    }
+
+    pub fn update_track_metadata(
+        &self,
+        path: &str,
+        update: &TrackMetadataUpdate,
+    ) -> anyhow::Result<Track> {
+        anyhow::ensure!(
+            !is_remote_track_path(path),
+            "Remote tracks cannot be edited locally"
+        );
+        anyhow::ensure!(
+            self.track(path)?.is_some(),
+            "Track is not in the local library"
+        );
+        let file_path = Path::new(path);
+        anyhow::ensure!(file_path.is_file(), "Audio file was not found");
+        write_tags(
+            file_path,
+            &TagMetadataEdit {
+                title: update.title.clone(),
+                artist: update.artist.clone(),
+                album: update.album.clone(),
+                album_artist: update.album_artist.clone(),
+                genre: update.genre.clone(),
+                year: update.year,
+                track_no: update.track_no,
+                track_total: update.track_total,
+                disc_no: update.disc_no,
+                disc_total: update.disc_total,
+            },
+        )?;
+        upsert_track(&self.conn, file_path)?;
+        self.track(path)?
+            .ok_or_else(|| anyhow::anyhow!("Track was not found after editing"))
     }
 
     pub fn track(&self, path: &str) -> anyhow::Result<Option<Track>> {

@@ -78,10 +78,9 @@ xattr -cr /Applications/TAstra.app
 * **Smart Playlists**
 * **Library Graph**
 * **Keybings**
+* **Metadata editor** 
 
 ## To-Do    
-
-* **Metadata editor**
 * **QOL**
 * **Add Widgets to README**
 * **Add Performance stats to README**

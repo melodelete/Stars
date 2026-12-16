@@ -4,6 +4,7 @@ import {
   CirclePlus,
   MoreHorizontal,
   Heart,
+  Pencil,
   Star,
   ListMusic,
   ListPlus,
@@ -17,6 +18,7 @@ import { useStore } from "../store";
 import { useAudioControls } from "@/hooks/useAudioEvents";
 import { useNearViewport } from "@/hooks/useNearViewport";
 import { useAudioStore } from "@/stores/useAudioStore";
+import { useMetadataEditorStore } from "@/stores/metadataEditorStore";
 import {
   libraryTrackPlaylistIds,
   trackSourceKind,
@@ -58,6 +60,7 @@ export function TrackRow({
   const addTrackToPlaylist = useStore((s) => s.addTrackToPlaylist);
   const fetchLyrics = useStore((s) => s.fetchLyrics);
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
+  const openMetadataEditor = useMetadataEditorStore((state) => state.open);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionMessage, setActionMessage] = useState("");
   const [isHovered, setIsHovered] = useState(false);
@@ -550,6 +553,18 @@ export function TrackRow({
           >
             <BookOpen size={13} /> View lyrics
           </button>
+          {!sourceKind && (
+            <button
+              className="track-action-menu-item"
+              onClick={() => {
+                setActionsOpen(false);
+                setActionMessage("");
+                openMetadataEditor(track);
+              }}
+            >
+              <Pencil size={13} /> Edit metadata
+            </button>
+          )}
           <button
             className="track-action-menu-item"
             onClick={queueNext}

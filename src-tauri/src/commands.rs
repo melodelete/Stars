@@ -167,6 +167,18 @@ pub fn library_artists(state: State<'_, AppState>) -> Result<Vec<crate::library:
 }
 
 #[tauri::command]
+pub fn library_update_track_metadata(
+    state: State<'_, AppState>,
+    path: String,
+    update: crate::library::TrackMetadataUpdate,
+) -> Result<crate::library::Track, String> {
+    state
+        .db
+        .update_track_metadata(&path, &update)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn library_artist_graph(
     state: State<'_, AppState>,
 ) -> Result<crate::library::ArtistGraphData, String> {

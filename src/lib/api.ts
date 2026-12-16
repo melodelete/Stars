@@ -267,6 +267,25 @@ export const libraryUpdateDynamicPlaylist = (
   });
 export const libraryDeletePlaylist = (playlistId: number) =>
   invoke<void>("library_delete_playlist", { playlistId });
+export type TrackMetadataUpdate = {
+  title?: string | null;
+  artist?: string | null;
+  album?: string | null;
+  albumArtist?: string | null;
+  genre?: string | null;
+  year?: number | null;
+  trackNo?: number | null;
+  trackTotal?: number | null;
+  discNo?: number | null;
+  discTotal?: number | null;
+};
+
+export const libraryUpdateTrackMetadata = (
+  path: string,
+  update: TrackMetadataUpdate,
+) =>
+  invoke<Track>("library_update_track_metadata", { path, update });
+
 export const libraryTrackPlaylistIds = (trackId: number) =>
   invoke<number[]>("library_track_playlist_ids", { trackId });
 export const libraryAddTrackToPlaylist = (

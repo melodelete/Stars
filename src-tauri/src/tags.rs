@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use id3::{Tag, TagLike};
-use lofty::file::TaggedFileExt;
+use lofty::config::WriteOptions;
+use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
-use lofty::tag::{Accessor, ItemKey};
+use lofty::tag::{Accessor, ItemKey, Tag as LoftyTag};
 
 /// ReplayGain values embedded in a file. All values are optional because
 /// players must leave untagged tracks unchanged.
@@ -105,6 +106,86 @@ pub struct TrackMeta {
     pub art: Option<(String, Vec<u8>)>,
     /// Embedded unsynchronised lyrics (description, text).
     pub lyrics: Option<(String, String)>,
+}
+
+/// Editable text/number fields written back to an audio file's primary tag.
+#[derive(Clone, Debug, Default)]
+pub struct TagMetadataEdit {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub genre: Option<String>,
+    pub year: Option<u32>,
+    pub track_no: Option<u32>,
+    pub track_total: Option<u32>,
+    pub disc_no: Option<u32>,
+    pub disc_total: Option<u32>,
+}
+
+fn clean_tag_text(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
+/// Write editable metadata fields to the file's primary tag.
+pub fn write_tags(path: &Path, edit: &TagMetadataEdit) -> anyhow::Result<()> {
+    let mut tagged_file = Probe::open(path)?.guess_file_type()?.read()?;
+    let primary_type = tagged_file.primary_tag_type();
+    if tagged_file.primary_tag_mut().is_none() {
+        tagged_file.insert_tag(LoftyTag::new(primary_type));
+    }
+    let tag = tagged_file
+        .primary_tag_mut()
+        .ok_or_else(|| anyhow::anyhow!("This file format does not support editable tags"))?;
+
+    match clean_tag_text(edit.title.as_deref()) {
+        Some(value) => tag.set_title(value),
+        None => tag.remove_key(&ItemKey::TrackTitle),
+    }
+    match clean_tag_text(edit.artist.as_deref()) {
+        Some(value) => tag.set_artist(value),
+        None => tag.remove_key(&ItemKey::TrackArtist),
+    }
+    match clean_tag_text(edit.album.as_deref()) {
+        Some(value) => tag.set_album(value),
+        None => tag.remove_key(&ItemKey::AlbumTitle),
+    }
+    match clean_tag_text(edit.album_artist.as_deref()) {
+        Some(value) => {
+            tag.insert_text(ItemKey::AlbumArtist, value);
+        }
+        None => tag.remove_key(&ItemKey::AlbumArtist),
+    }
+    match clean_tag_text(edit.genre.as_deref()) {
+        Some(value) => tag.set_genre(value),
+        None => tag.remove_key(&ItemKey::Genre),
+    }
+    match edit.year {
+        Some(year) => tag.set_year(year),
+        None => tag.remove_key(&ItemKey::RecordingDate),
+    }
+    match edit.track_no {
+        Some(number) => tag.set_track(number),
+        None => tag.remove_key(&ItemKey::TrackNumber),
+    }
+    match edit.track_total {
+        Some(total) => tag.set_track_total(total),
+        None => tag.remove_key(&ItemKey::TrackTotal),
+    }
+    match edit.disc_no {
+        Some(number) => tag.set_disk(number),
+        None => tag.remove_key(&ItemKey::DiscNumber),
+    }
+    match edit.disc_total {
+        Some(total) => tag.set_disk_total(total),
+        None => tag.remove_key(&ItemKey::DiscTotal),
+    }
+
+    tagged_file.save_to_path(path, WriteOptions::default())?;
+    Ok(())
 }
 
 /// Read supported audio tags, preferring the format's primary tag.
@@ -391,6 +472,63 @@ mod tests {
         assert_eq!(gain.album_gain_db, Some(-4.25));
         assert_eq!(gain.track_peak, Some(0.987305));
         assert_eq!(gain.album_peak, Some(0.991));
+    }
+
+    #[test]
+    fn metadata_edit_roundtrips_to_file() -> anyhow::Result<()> {
+        let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "astra-tags-test-{unique}-{}.dir",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir)?;
+        let audio = dir.join("track.wav");
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&44u32.to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&8u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&8u32.to_le_bytes());
+        wav.extend_from_slice(&[128u8; 8]);
+        fs::write(&audio, wav)?;
+
+        write_tags(
+            &audio,
+            &TagMetadataEdit {
+                title: Some("Edited Title".to_string()),
+                artist: Some("Edited Artist".to_string()),
+                album: Some("Edited Album".to_string()),
+                album_artist: Some("Album Artist".to_string()),
+                genre: Some("Electronic".to_string()),
+                year: Some(2024),
+                track_no: Some(3),
+                track_total: Some(12),
+                disc_no: Some(2),
+                disc_total: Some(2),
+            },
+        )?;
+
+        let meta = read_tags(&audio)?;
+        assert_eq!(meta.title.as_deref(), Some("Edited Title"));
+        assert_eq!(meta.artist.as_deref(), Some("Edited Artist"));
+        assert_eq!(meta.album.as_deref(), Some("Edited Album"));
+        assert_eq!(meta.album_artist.as_deref(), Some("Album Artist"));
+        assert_eq!(meta.genre.as_deref(), Some("Electronic"));
+        assert_eq!(meta.year.as_deref(), Some("2024"));
+        assert_eq!(meta.track_no, Some(3));
+        assert_eq!(meta.track_total, Some(12));
+        assert_eq!(meta.disc_no, Some(2));
+        assert_eq!(meta.disc_total, Some(2));
+
+        fs::remove_dir_all(dir)?;
+        Ok(())
     }
 
     #[test]
