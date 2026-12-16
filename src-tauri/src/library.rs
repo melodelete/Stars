@@ -3040,8 +3040,7 @@ fn resized_art_bytes(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
 }
 
 pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Result<Option<String>> {
-    let cache_dir = dirs::cache_dir().unwrap_or_else(|| std::env::temp_dir());
-    let art_dir = cache_dir.join("astra").join("art");
+    let art_dir = crate::app_paths::cache_dir().join("art");
     fs::create_dir_all(&art_dir)?;
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
@@ -3351,7 +3350,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-phone-remote-test-{}-{unique}.sqlite",
+            "stars-phone-remote-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3435,11 +3434,11 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let db_path = std::env::temp_dir().join(format!(
-            "astra-legacy-library-test-{}-{unique}.sqlite",
+            "stars-legacy-library-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let media_path = std::env::temp_dir().join(format!(
-            "astra-legacy-track-{}-{unique}.flac",
+            "stars-legacy-track-{}-{unique}.flac",
             std::process::id()
         ));
         fs::write(&media_path, b"legacy track")?;
@@ -3484,7 +3483,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-library-test-{}-{unique}.sqlite",
+            "stars-library-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3568,7 +3567,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-listening-history-test-{}-{unique}.sqlite",
+            "stars-listening-history-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3696,7 +3695,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-album-group-test-{}-{unique}.sqlite",
+            "stars-album-group-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3754,7 +3753,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-album-title-collision-test-{}-{unique}.sqlite",
+            "stars-album-title-collision-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3827,7 +3826,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-album-order-test-{}-{unique}.sqlite",
+            "stars-album-order-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3876,7 +3875,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-media-server-test-{}-{unique}.sqlite",
+            "stars-media-server-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -3955,7 +3954,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-dynamic-playlist-test-{}-{unique}.sqlite",
+            "stars-dynamic-playlist-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -4090,7 +4089,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-folder-remove-test-{}-{unique}.sqlite",
+            "stars-folder-remove-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -4168,7 +4167,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-artist-graph-test-{}-{unique}.sqlite",
+            "stars-artist-graph-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -4207,7 +4206,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-artist-credit-test-{}-{unique}.sqlite",
+            "stars-artist-credit-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
@@ -4245,7 +4244,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let path = std::env::temp_dir().join(format!(
-            "astra-playlist-import-db-test-{}-{unique}.sqlite",
+            "stars-playlist-import-db-test-{}-{unique}.sqlite",
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;

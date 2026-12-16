@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 
-export const DISCORD_RPC_ENABLED_STORAGE_KEY = "astra-discord-rpc-enabled-v1";
+export const DISCORD_RPC_ENABLED_STORAGE_KEY = "stars-discord-rpc-enabled-v1";
 
 export interface DiscordRpcStatus {
   enabled: boolean;

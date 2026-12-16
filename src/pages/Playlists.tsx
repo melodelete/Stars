@@ -577,7 +577,7 @@ export function Playlists() {
     setDraggedPlaylistId(playlistId);
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData(
-      "application/x-astra-playlist",
+      "application/x-stars-playlist",
       String(playlistId),
     );
   };
@@ -600,7 +600,7 @@ export function Playlists() {
   ) => {
     event.preventDefault();
     const transferredPlaylistId = Number.parseInt(
-      event.dataTransfer.getData("application/x-astra-playlist"),
+      event.dataTransfer.getData("application/x-stars-playlist"),
       10,
     );
     const sourcePlaylistId = Number.isInteger(transferredPlaylistId)
@@ -616,7 +616,7 @@ export function Playlists() {
     track: Track,
   ) => {
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("application/x-astra-track", track.path);
+    event.dataTransfer.setData("application/x-stars-track", track.path);
   };
 
   const handleTrackDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -626,7 +626,7 @@ export function Playlists() {
 
   const handleTrackDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-    const trackPath = event.dataTransfer.getData("application/x-astra-track");
+    const trackPath = event.dataTransfer.getData("application/x-stars-track");
     if (selectedPlaylistId && trackPath) {
       // Find track by path and add to playlist
       // This would need the track ID

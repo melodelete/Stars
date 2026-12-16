@@ -1,4 +1,4 @@
-export interface AstraViewTransition {
+export interface StarsViewTransition {
   finished: Promise<void>;
   ready: Promise<void>;
   updateCallbackDone: Promise<void>;
@@ -8,10 +8,10 @@ export interface AstraViewTransition {
 type ViewTransitionDocument = Document & {
   startViewTransition?: (
     update: () => void | Promise<void>,
-  ) => AstraViewTransition;
+  ) => StarsViewTransition;
 };
 
-const activeScopedTransitions = new Map<string, AstraViewTransition>();
+const activeScopedTransitions = new Map<string, StarsViewTransition>();
 let transitionUpdateDepth = 0;
 export const VIEW_TRANSITION_ROOT_OPT_OUT_CLASS =
   "view-transition-root-opt-out";
@@ -81,7 +81,7 @@ export async function runViewTransition(
       : [];
 
   if (scopeClassNames.length > 0) {
-    const transitionsToSkip = new Set<AstraViewTransition>();
+    const transitionsToSkip = new Set<StarsViewTransition>();
     for (const className of scopeClassNames) {
       const activeTransition = activeScopedTransitions.get(className);
       if (activeTransition) transitionsToSkip.add(activeTransition);
@@ -92,7 +92,7 @@ export async function runViewTransition(
     document.documentElement.classList.add(...scopeClassNames);
   }
 
-  let transition: AstraViewTransition;
+  let transition: StarsViewTransition;
   try {
     transition = startViewTransition.call(document, async () => {
       transitionUpdateDepth += 1;

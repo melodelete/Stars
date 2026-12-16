@@ -1,4 +1,4 @@
-# TAstra
+# Stars
 A local music desktop player in Tauri.
 
 ## Stack
@@ -49,10 +49,10 @@ tauri.conf.json         # Tauri v2 config (permissions, window, bundle)
 ```
 
 ## Troubleshooting
-- **TAstra is damaged and can't be opened (MacOS):** 
+- **Stars is damaged and can't be opened (MacOS):**
 ```bash
 # in your terminal!
-xattr -cr /Applications/TAstra.app
+xattr -cr /Applications/Stars.app
 ```
 
 ## Current Features

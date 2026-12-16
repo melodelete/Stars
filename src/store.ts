@@ -140,7 +140,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const ARTIST_ART_OVERRIDES_KEY = "astra-artist-art-overrides";
+const ARTIST_ART_OVERRIDES_KEY = "stars-artist-art-overrides";
 const MAX_ART_CACHE_ENTRIES = 2048;
 const inflightTrackArt = new Map<string, Promise<void>>();
 const inflightArtistArt = new Map<string, Promise<void>>();
@@ -194,7 +194,7 @@ function loadArtistArtOverrides(): Record<string, string> {
   }
 }
 
-const PINNED_PLAYLISTS_KEY = "astra-pinned-playlists-v1";
+const PINNED_PLAYLISTS_KEY = "stars-pinned-playlists-v1";
 
 function loadPinnedPlaylistIds(): number[] | null {
   if (typeof window === "undefined") return null;

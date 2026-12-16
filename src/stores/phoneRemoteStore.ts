@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 
-export const PHONE_REMOTE_ENABLED_STORAGE_KEY = "astra-phone-remote-enabled-v1";
+export const PHONE_REMOTE_ENABLED_STORAGE_KEY = "stars-phone-remote-enabled-v1";
 export const PHONE_REMOTE_DEFAULT_PORT = 38402;
 
 export interface PhoneRemoteDevice {

@@ -368,7 +368,7 @@ export function DeviceSettingsPage() {
             Device Capabilities
           </h3>
           <p className="text-muted-foreground mb-4">
-            TAstra reports the sample rates and channel count supported by the
+            Stars reports the sample rates and channel count supported by the
             selected device.
           </p>
 

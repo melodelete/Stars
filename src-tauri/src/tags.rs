@@ -478,7 +478,7 @@ mod tests {
     fn metadata_edit_roundtrips_to_file() -> anyhow::Result<()> {
         let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "astra-tags-test-{unique}-{}.dir",
+            "stars-tags-test-{unique}-{}.dir",
             std::process::id()
         ));
         fs::create_dir_all(&dir)?;
@@ -535,7 +535,7 @@ mod tests {
     fn lrc_sidecar_is_found_with_variant_names() -> anyhow::Result<()> {
         let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "astra-lyrics-test-{unique}-{}.dir",
+            "stars-lyrics-test-{unique}-{}.dir",
             std::process::id()
         ));
         fs::create_dir_all(&dir)?;

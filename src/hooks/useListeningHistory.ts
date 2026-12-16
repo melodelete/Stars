@@ -120,7 +120,7 @@ async function sendCheckpoint(
         .catch(() => undefined);
       return;
     }
-    window.dispatchEvent(new CustomEvent("astra:listening-history-checkpoint"));
+    window.dispatchEvent(new CustomEvent("stars:listening-history-checkpoint"));
     if (result.qualified_now) {
       session.eligible = false;
       void useStore

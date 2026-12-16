@@ -79,7 +79,7 @@ pub fn authenticate(base_url: &str, username: &str, password: &str) -> Result<St
         .post(url)
         .header(
             "X-Emby-Authorization",
-            "MediaBrowser Client=\"TAstra\", Device=\"Desktop\", DeviceId=\"tastra-desktop\", Version=\"0.1.0\"",
+            "MediaBrowser Client=\"Stars\", Device=\"Desktop\", DeviceId=\"stars-desktop\", Version=\"0.1.0\"",
         )
         .json(&serde_json::json!({ "Username": username, "Pw": password }))
         .send()

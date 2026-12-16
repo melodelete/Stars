@@ -27,8 +27,8 @@ export interface ThemePreset {
   textStrong: string;
 }
 
-export const THEME_STORAGE_KEY = "astra-theme-settings-v1";
-export const UI_SCALE_STORAGE_KEY = "astra-ui-scale-percent-v1";
+export const THEME_STORAGE_KEY = "stars-theme-settings-v1";
+export const UI_SCALE_STORAGE_KEY = "stars-ui-scale-percent-v1";
 export const MIN_UI_SCALE_PERCENT = 80;
 export const MAX_UI_SCALE_PERCENT = 125;
 export const UI_SCALE_STEP_PERCENT = 5;
@@ -40,7 +40,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: "default",
     label: "Default",
-    description: "Black surfaces and Astra blue",
+    description: "Black surfaces and Stars blue",
     accent: "#38bdf8",
     accentHover: "#7dd3fc",
     bg: "#050607",

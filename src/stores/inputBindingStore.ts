@@ -12,7 +12,7 @@ import {
   sanitizeInputBinding,
 } from "../lib/inputBindings";
 
-export const INPUT_BINDINGS_STORAGE_KEY = "astra-input-bindings-v1";
+export const INPUT_BINDINGS_STORAGE_KEY = "stars-input-bindings-v1";
 
 export type InputBindingSlots = [InputBinding | null, InputBinding | null];
 export type InputBindingOverrides = Partial<

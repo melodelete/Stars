@@ -92,7 +92,7 @@ pub fn http_client(timeout_secs: u64) -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(timeout_secs))
-        .user_agent(format!("TAstra/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Stars/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .context("Could not create the HTTP client.")
 }
@@ -232,8 +232,8 @@ pub fn jellyfin_token_headers(token: &str) -> Vec<(String, String)> {
 pub fn plex_token_headers(token: &str) -> Vec<(String, String)> {
     vec![
         ("X-Plex-Token".to_string(), token.to_string()),
-        ("X-Plex-Client-Identifier".to_string(), "tastra-desktop".to_string()),
-        ("X-Plex-Product".to_string(), "TAstra".to_string()),
+        ("X-Plex-Client-Identifier".to_string(), "stars-desktop".to_string()),
+        ("X-Plex-Product".to_string(), "Stars".to_string()),
         ("X-Plex-Version".to_string(), env!("CARGO_PKG_VERSION").to_string()),
     ]
 }
@@ -272,7 +272,7 @@ pub fn subsonic_request(
         query.append_pair("t", &token);
         query.append_pair("s", &salt);
         query.append_pair("v", "1.16.1");
-        query.append_pair("c", "TAstra");
+        query.append_pair("c", "Stars");
         query.append_pair("f", "json");
         for (key, value) in params {
             query.append_pair(key, value);

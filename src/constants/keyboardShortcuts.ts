@@ -53,7 +53,7 @@ export const INPUT_ACTION_GROUPS: ReadonlyArray<{
   {
     id: "navigation",
     label: "Navigation",
-    description: "Move around TAstra and focus the current view.",
+    description: "Move around Stars and focus the current view.",
   },
 ];
 

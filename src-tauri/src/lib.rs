@@ -1,3 +1,4 @@
+mod app_paths;
 mod audio;
 mod commands;
 mod integrity;
@@ -13,16 +14,13 @@ use commands::AppState;
 use library::LibraryDb;
 use media::MediaSession;
 use network::media_server::playback::RemotePlaybackResolver;
-use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let db_path = dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("astra")
-        .join("library.db");
+    app_paths::migrate_legacy_dirs();
+    let db_path = app_paths::data_dir().join("library.db");
     let db = LibraryDb::open(&db_path).expect("failed to open library database");
 
     // Create and initialize audio engine
@@ -42,7 +40,7 @@ pub fn run() {
         .manage(AppState::new(db, (*audio_engine.shared_state()).clone()))
         .manage(audio_engine)
         .setup(|app| {
-            // Windows and Linux use TAstra's custom title bar instead of the
+            // Windows and Linux use Stars' custom title bar instead of the
             // native window frame.
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             if let Some(window) = app.get_webview_window("main") {

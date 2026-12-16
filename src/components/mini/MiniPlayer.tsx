@@ -79,7 +79,7 @@ export function MiniPlayer() {
 
   useEffect(() => {
     document.documentElement.dataset.windowMode = "mini";
-    document.title = "TAstra Mini";
+    document.title = "Stars Mini";
 
     let disposed = false;
     let heartbeat: number | undefined;
@@ -276,7 +276,7 @@ export function MiniPlayer() {
         <header className="mini-player-header" data-tauri-drag-region>
           <div className="mini-player-drag" data-tauri-drag-region>
             <span className="mini-player-brand" data-tauri-drag-region>
-              TAstra Mini
+              Stars Mini
             </span>
           </div>
           <div className="mini-player-header-controls">
@@ -337,7 +337,7 @@ export function MiniPlayer() {
               <div className="mini-player-secondary-line">
                 {track
                   ? trackContext(track.artist, track.album)
-                  : "Choose a track in TAstra"}
+                  : "Choose a track in Stars"}
               </div>
             </div>
 

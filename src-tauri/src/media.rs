@@ -104,10 +104,10 @@ impl MediaSession {
 
         let app = inner.app.clone();
         let handler_app = app.clone();
-        let config = PlayerConfig::new("TAstra")
-            .desktop_entry("com.tastra.music")
-            .track_id_prefix("/com/tastra/music/track")
-            .app_media_id("com.tastra.music");
+        let config = PlayerConfig::new("Stars")
+            .desktop_entry("com.stars.music")
+            .track_id_prefix("/com/stars/music/track")
+            .app_media_id("com.stars.music");
 
         #[cfg(target_os = "windows")]
         let config = {
@@ -415,7 +415,7 @@ fn file_url(path: &Path) -> String {
 }
 
 fn write_artwork_cache(path: &str, mime: &str, data: &[u8]) -> Option<PathBuf> {
-    let dir = dirs::cache_dir()?.join("astra").join("media-art");
+    let dir = crate::app_paths::cache_dir().join("media-art");
     fs::create_dir_all(&dir).ok()?;
 
     let mut hasher = DefaultHasher::new();

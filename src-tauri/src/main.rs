@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_paths;
 mod audio;
 mod commands;
 mod integrity;
@@ -19,9 +20,8 @@ use std::sync::Arc;
 use tauri::Manager;
 
 fn main() {
-    let cache_dir = dirs::cache_dir()
-        .map(|d| d.join("astra"))
-        .unwrap_or_else(|| std::env::temp_dir());
+    app_paths::migrate_legacy_dirs();
+    let cache_dir = app_paths::cache_dir();
     std::fs::create_dir_all(&cache_dir).ok();
     let db_path = cache_dir.join("library.sqlite");
     let db = LibraryDb::open(&db_path).expect("failed to open library database");
@@ -41,7 +41,7 @@ fn main() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_log::Builder::default().build())
         .setup(move |app| {
-            // Windows and Linux use TAstra's custom title bar instead of the
+            // Windows and Linux use Stars' custom title bar instead of the
             // native window frame.
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             if let Some(window) = app.get_webview_window("main") {

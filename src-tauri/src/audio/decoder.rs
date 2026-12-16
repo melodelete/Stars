@@ -347,7 +347,7 @@ impl AudioDecoder {
             return Ok(());
         }
 
-        // TAstra stops playback when the output path changes.
+        // Stars stops playback when the output path changes.
         if self.playing.load(Ordering::Acquire) {
             self.pause()?;
         }
@@ -710,7 +710,7 @@ impl AudioDecoder {
         bits_per_sample: u16,
     ) -> Result<()> {
         // Bit-perfect path: the output stream must match the source exactly.
-        // Fail closed (like TAstra) instead of silently resampling or changing format.
+        // Fail closed (like Stars) instead of silently resampling or changing format.
         if self.output_mode == PlaybackOutputMode::BitPerfect {
             let device_id = self.current_device_id.clone();
             self.init_output_device_with_format(

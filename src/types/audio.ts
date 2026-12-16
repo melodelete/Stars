@@ -3,28 +3,28 @@ export type PlaybackOutputMode = "standard" | "exclusive" | "bitperfect";
 export type NowPlayingSubtitleMode = "album" | "file" | "device";
 export type RepeatMode = "none" | "all" | "one";
 
-export const PLAYBACK_OUTPUT_MODE_STORAGE_KEY = "astra-playback-output-mode-v1";
-export const NOW_PLAYING_SUBTITLE_STORAGE_KEY = "astra-now-playing-subtitle-v1";
-export const SHUFFLE_STORAGE_KEY = "astra-shuffle-enabled-v1";
-export const REPEAT_MODE_STORAGE_KEY = "astra-repeat-mode-v1";
+export const PLAYBACK_OUTPUT_MODE_STORAGE_KEY = "stars-playback-output-mode-v1";
+export const NOW_PLAYING_SUBTITLE_STORAGE_KEY = "stars-now-playing-subtitle-v1";
+export const SHUFFLE_STORAGE_KEY = "stars-shuffle-enabled-v1";
+export const REPEAT_MODE_STORAGE_KEY = "stars-repeat-mode-v1";
 export const BIT_PERFECT_WARNING_STORAGE_KEY =
-  "astra-bitperfect-warning-dismissed-v1";
+  "stars-bitperfect-warning-dismissed-v1";
 export const EXCLUSIVE_LIMITER_STORAGE_KEY =
-  "astra-exclusive-limiter-enabled-v1";
-export const EXCLUSIVE_PREAMP_STORAGE_KEY = "astra-exclusive-preamp-v1";
-export const EQ_CUSTOM_PRESETS_STORAGE_KEY = "astra-eq-custom-presets";
-export const EQ_DEVICE_PROFILES_STORAGE_KEY = "astra-eq-device-profiles-v1";
-export const SPATIAL_ENABLED_STORAGE_KEY = "astra-spatial-enabled-v1";
-export const SPATIAL_WIDTH_STORAGE_KEY = "astra-spatial-width-v1";
-export const SPATIAL_CROSSFEED_STORAGE_KEY = "astra-spatial-crossfeed-v1";
-export const CROSSFADE_ENABLED_STORAGE_KEY = "astra-crossfade-enabled-v1";
-export const CROSSFADE_DURATION_STORAGE_KEY = "astra-crossfade-duration-v1";
+  "stars-exclusive-limiter-enabled-v1";
+export const EXCLUSIVE_PREAMP_STORAGE_KEY = "stars-exclusive-preamp-v1";
+export const EQ_CUSTOM_PRESETS_STORAGE_KEY = "stars-eq-custom-presets";
+export const EQ_DEVICE_PROFILES_STORAGE_KEY = "stars-eq-device-profiles-v1";
+export const SPATIAL_ENABLED_STORAGE_KEY = "stars-spatial-enabled-v1";
+export const SPATIAL_WIDTH_STORAGE_KEY = "stars-spatial-width-v1";
+export const SPATIAL_CROSSFEED_STORAGE_KEY = "stars-spatial-crossfeed-v1";
+export const CROSSFADE_ENABLED_STORAGE_KEY = "stars-crossfade-enabled-v1";
+export const CROSSFADE_DURATION_STORAGE_KEY = "stars-crossfade-duration-v1";
 export const NORMALIZATION_ENABLED_STORAGE_KEY =
-  "astra-normalization-enabled-v1";
-export const NORMALIZATION_MODE_STORAGE_KEY = "astra-normalization-mode-v1";
-export const STEREO_UPMIX_STORAGE_KEY = "astra-stereo-upmix-enabled-v1";
+  "stars-normalization-enabled-v1";
+export const NORMALIZATION_MODE_STORAGE_KEY = "stars-normalization-mode-v1";
+export const STEREO_UPMIX_STORAGE_KEY = "stars-stereo-upmix-enabled-v1";
 export const LISTENING_STATS_ENABLED_STORAGE_KEY =
-  "astra-experimental-listening-stats-enabled-v1";
+  "stars-experimental-listening-stats-enabled-v1";
 
 export function normalizePlaybackOutputMode(
   value: unknown,

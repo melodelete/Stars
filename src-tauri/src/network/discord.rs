@@ -19,8 +19,8 @@ const DISCORD_CLIENT_ID: &str = "1471059486100815915";
 const OPCODE_HANDSHAKE: u32 = 0;
 const OPCODE_FRAME: u32 = 1;
 const MAX_FIELD_LENGTH: usize = 128;
-const TASTRA_LOGO_URL: &str =
-    "https://raw.githubusercontent.com/melodelete/TAstra/main/public/TAstra-logo-transparent.png";
+const STARS_LOGO_URL: &str =
+    "https://raw.githubusercontent.com/melodelete/TAstra/main/public/Stars-logo-transparent.png";
 
 #[derive(Clone, Debug, Serialize)]
 pub struct DiscordStatus {
@@ -260,7 +260,7 @@ fn resolve_cover_url(inner: &mut Inner, state: &PlaybackState) -> Option<String>
 fn lookup_cover_url(artist: &str, album: &str) -> Option<String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(4))
-        .user_agent("TAstra/0.1 (local music player; Discord cover lookup)")
+        .user_agent("Stars/0.1 (local music player; Discord cover lookup)")
         .build()
         .ok()?;
     let escape = |value: &str| value.replace('"', " ");
@@ -367,7 +367,7 @@ mod tests {
         .expect("activity");
         let details = activity["details"].as_str().expect("details");
         assert!(details.chars().count() <= MAX_FIELD_LENGTH);
-        assert_eq!(activity["name"], "TAstra");
+        assert_eq!(activity["name"], "Stars");
         assert_eq!(activity["state"], "Artist · Album");
         assert_eq!(
             activity["assets"]["large_image"],
@@ -384,10 +384,10 @@ mod tests {
     }
 
     #[test]
-    fn activity_uses_tastra_logo_when_cover_is_missing() {
+    fn activity_uses_stars_logo_when_cover_is_missing() {
         let activity = build_activity(&playing_state(), None).expect("activity");
-        assert_eq!(activity["assets"]["large_image"], TASTRA_LOGO_URL);
-        assert_eq!(activity["assets"]["large_text"], "TAstra");
+        assert_eq!(activity["assets"]["large_image"], STARS_LOGO_URL);
+        assert_eq!(activity["assets"]["large_text"], "Stars");
     }
 }
 
@@ -424,7 +424,7 @@ fn build_activity(state: &PlaybackState, cover_url: Option<&str>) -> Option<Valu
 
     let details = truncate(&title);
     let mut activity = json!({
-        "name": "TAstra",
+        "name": "Stars",
         "type": 2,
         "status_display_type": 1,
         "instance": false,
@@ -458,8 +458,8 @@ fn build_activity(state: &PlaybackState, cover_url: Option<&str>) -> Option<Valu
         })
     } else {
         json!({
-            "large_image": TASTRA_LOGO_URL,
-            "large_text": "TAstra",
+            "large_image": STARS_LOGO_URL,
+            "large_text": "Stars",
         })
     };
 

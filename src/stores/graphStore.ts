@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const GRAPH_ENABLED_KEY = "astra-library-graph-enabled-v1";
+const GRAPH_ENABLED_KEY = "stars-library-graph-enabled-v1";
 
 function loadEnabled(): boolean {
   if (typeof localStorage === "undefined") return false;

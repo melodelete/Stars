@@ -12,7 +12,7 @@ export function ScopePopout({ scope }: ScopePopoutProps) {
   const settings = useVisualizerStore((state) => state.settingsByScope);
 
   useEffect(() => {
-    document.title = `TAstra · ${SCOPE_LABELS[scope]}`;
+    document.title = `Stars · ${SCOPE_LABELS[scope]}`;
   }, [scope]);
 
   const dock = async () => {
@@ -34,7 +34,7 @@ export function ScopePopout({ scope }: ScopePopoutProps) {
     <div className="scope-popout-root">
       <header className="scope-popout-header">
         <div className="scope-popout-drag">
-          <span className="scope-popout-badge">TAstra</span>
+          <span className="scope-popout-badge">Stars</span>
           <span className="scope-popout-title">{SCOPE_LABELS[scope]}</span>
         </div>
         <div className="scope-popout-controls">

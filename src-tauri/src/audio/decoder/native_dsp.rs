@@ -128,7 +128,7 @@ impl NativeDspProcessor {
     }
 }
 
-/// Soft-knee ceiling approximating TAstra's native safety limiter.
+/// Soft-knee ceiling approximating Stars' native safety limiter.
 fn soft_limit(value: f32) -> f32 {
     let ceiling = 0.891; // -1 dBFS
     let magnitude = value.abs();

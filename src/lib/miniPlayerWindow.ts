@@ -18,7 +18,7 @@ export async function openMiniPlayer(): Promise<void> {
 
     new WebviewWindow(MINI_PLAYER_WINDOW_LABEL, {
       url: "?mini=1",
-      title: "TAstra Mini",
+      title: "Stars Mini",
       width: 440,
       height: 164,
       minWidth: 300,

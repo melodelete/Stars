@@ -1504,7 +1504,7 @@ function PhoneRemoteSection({
           <span>
             <div className="settings-field-label">Enable Phone Remote</div>
             <p className="settings-mode-note">
-              Starts a token-protected controller on your LAN. Allow TAstra
+              Starts a token-protected controller on your LAN. Allow Stars
               through the macOS firewall if prompted.
             </p>
           </span>
@@ -1972,7 +1972,7 @@ export function Settings() {
   const removeFolder = async (path: string) => {
     if (
       !window.confirm(
-        `Remove this music library?\n\n${path}\n\nTracks will be removed from TAstra. Files on disk are not deleted.`,
+        `Remove this music library?\n\n${path}\n\nTracks will be removed from Stars. Files on disk are not deleted.`,
       )
     ) {
       return;

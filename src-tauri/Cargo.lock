@@ -4705,6 +4705,47 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "stars"
+version = "0.1.0"
+dependencies = [
+ "alsa",
+ "anyhow",
+ "chrono",
+ "core-foundation-sys",
+ "coreaudio-sys",
+ "cpal",
+ "crossbeam-channel",
+ "dirs 5.0.1",
+ "id3",
+ "image",
+ "keyring",
+ "lofty",
+ "log",
+ "md-5",
+ "mdns",
+ "playwire",
+ "qrcode",
+ "reqwest 0.12.28",
+ "rubato",
+ "rusqlite",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "sysinfo",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-log",
+ "tauri-plugin-opener",
+ "tokio",
+ "url",
+ "walkdir",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5106,47 +5147,6 @@ name = "target-lexicon"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1"
-
-[[package]]
-name = "tastra"
-version = "0.1.0"
-dependencies = [
- "alsa",
- "anyhow",
- "chrono",
- "core-foundation-sys",
- "coreaudio-sys",
- "cpal",
- "crossbeam-channel",
- "dirs 5.0.1",
- "id3",
- "image",
- "keyring",
- "lofty",
- "log",
- "md-5",
- "mdns",
- "playwire",
- "qrcode",
- "reqwest 0.12.28",
- "rubato",
- "rusqlite",
- "rustfft",
- "serde",
- "serde_json",
- "symphonia",
- "sysinfo",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-log",
- "tauri-plugin-opener",
- "tokio",
- "url",
- "walkdir",
- "windows 0.62.2",
-]
 
 [[package]]
 name = "tauri"

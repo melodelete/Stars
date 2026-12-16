@@ -393,7 +393,7 @@ function MainApp() {
             <i />
           </div>
           <Link to="/" className="titlebar-brand">
-            <span className="titlebar-logo" aria-hidden="true" /> TAstra
+            <span className="titlebar-logo" aria-hidden="true" /> Stars
             <span className="titlebar-version"> v0.1.0-beta</span>
           </Link>
           <TitlebarStats />
@@ -564,7 +564,7 @@ function TitlebarStats() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // TAstra process memory and CPU, polled from the Rust backend.
+  // Stars process memory and CPU, polled from the Rust backend.
   useEffect(() => {
     let cancelled = false;
     const loop = async () => {
@@ -586,7 +586,7 @@ function TitlebarStats() {
 
   if (memMb === null) return null;
   return (
-    <div className="titlebar-stats" title="TAstra process CPU and memory usage">
+    <div className="titlebar-stats" title="Stars process CPU and memory usage">
       <span className="titlebar-stat-label">FPS</span>
       <span className="titlebar-stat-value">{fps}</span>
       <span className="titlebar-stat-label">CPU</span>

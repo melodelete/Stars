@@ -303,7 +303,7 @@ export const useVisualizerStore = create<VisualizerState>()(
         }),
     }),
     {
-      name: "astra-analyzer-v1",
+      name: "stars-analyzer-v1",
       partialize: (state) => ({
         masterEnabled: state.masterEnabled,
         rackHeight: state.rackHeight,

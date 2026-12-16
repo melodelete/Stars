@@ -231,7 +231,7 @@ const PLAYFUL_GREETINGS: GreetingCopy[] = [
     primary: "hey...",
     subline: "does anyone even read these?",
   },
-  { id: "playful-ranked", primary: "New feature:", subline: "TAstra ranked" },
+  { id: "playful-ranked", primary: "New feature:", subline: "Stars ranked" },
   {
     id: "playful-mistake",
     primary: "Here is the AUX",
@@ -409,7 +409,7 @@ const TIME_AWARE_GREETINGS: Array<{
       {
         id: "late-still-up",
         primary: "Still up?",
-        subline: "TAstra never sleeps either.",
+        subline: "Stars never sleeps either.",
       },
     ],
   },

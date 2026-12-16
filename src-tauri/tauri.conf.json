@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "TAstra",
+  "productName": "Stars",
   "version": "0.1.0",
-  "identifier": "com.tastra.music",
+  "identifier": "com.stars.music",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,7 +13,7 @@
     "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "TAstra",
+        "title": "Stars",
         "width": 1340,
         "height": 800,
         "minWidth": 900,

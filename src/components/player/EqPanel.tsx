@@ -280,7 +280,7 @@ export function EqPanel({ className, compact = false }: EqPanelProps) {
             className="eq-button"
             onClick={() =>
               downloadJson(
-                "tastra-eq-preset.json",
+                "stars-eq-preset.json",
                 serializeEqPreset({
                   name: selectedPreset?.name ?? "Custom",
                   preampDb: dspPreampDb,

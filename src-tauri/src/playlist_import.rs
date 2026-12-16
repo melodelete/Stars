@@ -120,7 +120,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let directory = std::env::temp_dir().join(format!(
-            "astra-playlist-import-test-{}-{unique}",
+            "stars-playlist-import-test-{}-{unique}",
             std::process::id()
         ));
         std::fs::create_dir_all(&directory).unwrap();

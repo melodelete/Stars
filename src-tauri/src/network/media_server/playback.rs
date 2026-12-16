@@ -123,10 +123,7 @@ impl std::fmt::Debug for RemotePlaybackResolver {
 }
 
 fn stream_cache_path(path: &str, base_url: &str, ext: Option<&str>) -> PathBuf {
-    let dir = dirs::cache_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("astra")
-        .join("streams");
+    let dir = crate::app_paths::cache_dir().join("streams");
     let mut hasher = DefaultHasher::new();
     path.hash(&mut hasher);
     base_url.hash(&mut hasher);

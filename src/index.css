@@ -187,8 +187,8 @@
     flex: 0 0 auto;
     transform: translateY(1px);
     background-color: var(--accent);
-    -webkit-mask: url("/TAstra-logo-transparent.png") center / contain no-repeat;
-    mask: url("/TAstra-logo-transparent.png") center / contain no-repeat;
+    -webkit-mask: url("/Stars-logo-transparent.png") center / contain no-repeat;
+    mask: url("/Stars-logo-transparent.png") center / contain no-repeat;
   }
   .titlebar-version {
     color: #82878e;
@@ -11858,11 +11858,11 @@ html.library-tab-transition .library-content {
 }
 
 html.library-tab-transition::view-transition-old(library-tab-content) {
-  animation: astraSurfaceFadeOut 125ms ease-out both;
+  animation: starsSurfaceFadeOut 125ms ease-out both;
 }
 
 html.library-tab-transition::view-transition-new(library-tab-content) {
-  animation: astraSurfaceFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: starsSurfaceFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 html.library-tab-transition-forward::view-transition-old(library-tab-content) {
@@ -11881,13 +11881,13 @@ html.library-tab-transition-backward::view-transition-new(library-tab-content) {
   animation: libraryTabBackwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes astraSurfaceFadeIn {
+@keyframes starsSurfaceFadeIn {
   from {
     opacity: 0;
   }
 }
 
-@keyframes astraSurfaceFadeOut {
+@keyframes starsSurfaceFadeOut {
   to {
     opacity: 0;
   }

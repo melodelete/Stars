@@ -241,13 +241,13 @@ export function Stats() {
       }, 350);
     };
     window.addEventListener(
-      "astra:listening-history-checkpoint",
+      "stars:listening-history-checkpoint",
       handleCheckpoint,
     );
     return () => {
       window.clearInterval(interval);
       window.removeEventListener(
-        "astra:listening-history-checkpoint",
+        "stars:listening-history-checkpoint",
         handleCheckpoint,
       );
       if (checkpointTimeout.current !== null)

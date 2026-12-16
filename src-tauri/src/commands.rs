@@ -606,8 +606,8 @@ pub fn app_stats() -> Result<AppStats, String> {
 
     let process = s
         .process(root_pid)
-        .ok_or_else(|| "Could not find the TAstra process".to_string())?;
-    // Report the TAstra process itself. Summing WebView/helper processes
+        .ok_or_else(|| "Could not find the Stars process".to_string())?;
+    // Report the Stars process itself. Summing WebView/helper processes
     // double-counts shared memory and made the title bar wildly inaccurate.
     let memory_mb = process.memory() / 1024 / 1024;
     // Windows Task Manager reports CPU as a share of all logical cores. Sysinfo
