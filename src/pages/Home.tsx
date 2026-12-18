@@ -151,7 +151,7 @@ export function Home() {
         totalArtists={totalArtists}
         totalDurationSeconds={totalDurationSeconds}
         hasLibraryContent={!homeDataLoaded || hasLibraryContent}
-        onOpenLibrary={() => navigate("/library")}
+        onOpenLibrary={() => navigate("/settings?section=library")}
       />
 
       {hasLibraryContent && <main className="home-content">

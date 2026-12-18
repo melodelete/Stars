@@ -1024,17 +1024,13 @@ export function HomeGreetingCard({
             </svg>
           </div>
           <h2>Your library is empty</h2>
-          <p>
-            Add a music folder in Library to populate your dashboard with
-            recent listening and rediscovery picks.
-          </p>
           {onOpenLibrary && (
             <button
               type="button"
               className="home-placeholder-action"
               onClick={onOpenLibrary}
             >
-              Open Library
+              Open Settings
             </button>
           )}
         </div>
