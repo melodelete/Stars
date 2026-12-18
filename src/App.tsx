@@ -59,6 +59,7 @@ import { useListeningHistory } from "./hooks/useListeningHistory";
 import { useVisualizerFrames } from "./hooks/useVisualizerFrames";
 import { useMiniPlayerHost } from "./hooks/useMiniPlayerHost";
 import { useVisualizerStore } from "./stores/visualizerStore";
+import { useFullscreenStore } from "./stores/useFullscreenStore";
 import { useIntegrityStore } from "./stores/integrityStore";
 import { useAudioStore } from "./stores/useAudioStore";
 import { SCOPE_KINDS, type ScopeKind } from "./types/visualizer";
@@ -200,6 +201,7 @@ function MainApp() {
   const setFlacIntegrityReport = useIntegrityStore((s) => s.setReport);
   const scanProgress = useStore((s) => s.scanProgress);
   const isScanning = !!scanProgress && !scanProgress.finished;
+  const fullscreenOpen = useFullscreenStore((store) => store.open);
   const masterEnabled = useVisualizerStore((state) => state.masterEnabled);
   const miniVisualizer = useVisualizerStore((state) => state.miniVisualizer);
   const rackHeight = useVisualizerStore((state) => state.rackHeight);
@@ -378,7 +380,7 @@ function MainApp() {
   return (
     <>
       <div
-        className={`app-shell${editing ? " is-analyzer-editing" : ""}${IS_MAC ? " is-mac" : ""}`}
+        className={`app-shell${editing ? " is-analyzer-editing" : ""}${fullscreenOpen ? " is-fullscreen-open" : ""}${IS_MAC ? " is-mac" : ""}`}
         style={{ "--analyzer-height": `${rackHeight}px` } as CSSProperties}
       >
         <header className="app-titlebar" data-tauri-drag-region>
@@ -528,12 +530,14 @@ function MainApp() {
 }
 
 function TitlebarStats() {
+  const fullscreenOpen = useFullscreenStore((store) => store.open);
   const [fps, setFps] = useState(0);
   const [memMb, setMemMb] = useState<number | null>(null);
   const [cpu, setCpu] = useState(0);
 
   // Live requestAnimationFrame measurement, not the monitor's refresh rate.
   useEffect(() => {
+    if (fullscreenOpen) return;
     let raf: number;
     let frames = 0;
     let last = performance.now();
@@ -549,10 +553,11 @@ function TitlebarStats() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [fullscreenOpen]);
 
   // Stars process memory and CPU, polled from the Rust backend.
   useEffect(() => {
+    if (fullscreenOpen) return;
     let cancelled = false;
     const loop = async () => {
       if (cancelled) return;
@@ -569,7 +574,7 @@ function TitlebarStats() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fullscreenOpen]);
 
   if (memMb === null) return null;
   return (

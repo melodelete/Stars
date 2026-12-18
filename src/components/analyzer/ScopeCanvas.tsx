@@ -12,6 +12,7 @@ import {
 } from "@/lib/visualizerDraw";
 import type { ScopeKind, ScopeSettingsMap } from "@/types/visualizer";
 import { useThemeStore } from "@/stores/themeStore";
+import { useFullscreenStore } from "@/stores/useFullscreenStore";
 
 interface ScopeCanvasProps {
   scope: ScopeKind;
@@ -30,6 +31,7 @@ export function ScopeCanvas({ scope, settings, className }: ScopeCanvasProps) {
   );
 
   renderRef.current = () => {
+    if (useFullscreenStore.getState().open) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const frame = getVisualizerFrame();

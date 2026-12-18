@@ -49,60 +49,75 @@ function fileName(path: string): string {
 /** Live analyser spectrum painted behind the glass player card. */
 function AmbientSpectrum() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const frameRef = useRef(getVisualizerFrame());
 
   useEffect(() => {
-    const release = startVisualizerFrames();
-    const unsubscribe = subscribeVisualizerFrames(() => {
-      frameRef.current = getVisualizerFrame();
-    });
-    let animation = 0;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
 
-    const draw = () => {
-      const canvas = canvasRef.current;
-      const frame = frameRef.current;
-      if (canvas && frame) {
-        const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const width = Math.max(1, Math.round(rect.width * dpr));
-        const height = Math.max(1, Math.round(rect.height * dpr));
-        if (canvas.width !== width || canvas.height !== height) {
-          canvas.width = width;
-          canvas.height = height;
-        }
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.clearRect(0, 0, width, height);
-          const count = Math.min(96, frame.spectrum.length);
-          const step = frame.spectrum.length / Math.max(1, count);
-          const barWidth = width / count;
-          const gradient = ctx.createLinearGradient(
-            0,
-            height,
-            0,
-            height * 0.32,
-          );
-          gradient.addColorStop(0, accentAlpha(0.55));
-          gradient.addColorStop(1, accentAlpha(0));
-          ctx.fillStyle = gradient;
-          for (let index = 0; index < count; index += 1) {
-            const value = frame.spectrum[Math.floor(index * step)] ?? 0;
-            const barHeight = Math.max(2 * dpr, value * height * 0.72);
-            ctx.fillRect(
-              index * barWidth + barWidth * 0.16,
-              height - barHeight,
-              barWidth * 0.68,
-              barHeight,
-            );
-          }
-        }
+    let lastDrawAt = 0;
+    let lastFrameStamp = -1;
+
+    const draw = (frame: NonNullable<ReturnType<typeof getVisualizerFrame>>) => {
+      const width = canvas.width;
+      const height = canvas.height;
+      if (width <= 0 || height <= 0) return;
+
+      ctx.clearRect(0, 0, width, height);
+      const count = Math.min(96, frame.spectrum.length);
+      const step = frame.spectrum.length / Math.max(1, count);
+      const barWidth = width / count;
+      const gradient = ctx.createLinearGradient(0, height, 0, height * 0.32);
+      gradient.addColorStop(0, accentAlpha(0.55));
+      gradient.addColorStop(1, accentAlpha(0));
+      ctx.fillStyle = gradient;
+      for (let index = 0; index < count; index += 1) {
+        const value = frame.spectrum[Math.floor(index * step)] ?? 0;
+        const barHeight = Math.max(2, value * height * 0.72);
+        ctx.fillRect(
+          index * barWidth + barWidth * 0.16,
+          height - barHeight,
+          barWidth * 0.68,
+          barHeight,
+        );
       }
-      animation = window.requestAnimationFrame(draw);
     };
 
-    animation = window.requestAnimationFrame(draw);
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      // Ambient bars are soft background texture; rendering at CSS resolution
+      // rather than Retina resolution cuts fill cost by 4x on 2x displays.
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      const frame = getVisualizerFrame();
+      if (frame) draw(frame);
+    };
+
+    const onFrame = () => {
+      if (!useAudioStore.getState().state.playing) return;
+      const frame = getVisualizerFrame();
+      if (!frame || frame.timestamp_ms === lastFrameStamp) return;
+      const now = performance.now();
+      // Ambient background motion does not need 60fps.
+      if (now - lastDrawAt < 33) return;
+      lastDrawAt = now;
+      lastFrameStamp = frame.timestamp_ms;
+      draw(frame);
+    };
+
+    const release = startVisualizerFrames();
+    const unsubscribe = subscribeVisualizerFrames(onFrame);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+
     return () => {
-      window.cancelAnimationFrame(animation);
+      observer.disconnect();
       unsubscribe();
       release();
     };
