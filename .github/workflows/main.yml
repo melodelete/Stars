@@ -1,4 +1,4 @@
-name: Build Release for TAstra
+name: Build Release for Stars
 
 on:
   push:
