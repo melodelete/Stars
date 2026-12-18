@@ -263,7 +263,7 @@
   text-transform: lowercase;
 }
 
-:root[data-theme-preset] body {
+:root[data-theme-preset]:not([data-window-mode="mini"]) body {
   background: var(--bg) !important;
   color: var(--text) !important;
 }
