@@ -12448,3 +12448,13 @@ html.library-context-backward::view-transition-new(library-context-surface) {
     grid-template-columns: 1fr;
   }
 }
+
+/* WebKitGTK 2.54 memory leak workaround: backdrop-filter layers can make the
+   web process allocate several GB and freeze on Linux. The backgrounds behind
+   these effects are already nearly opaque, so disable the blur there. */
+html[data-platform="linux"] *,
+html[data-platform="linux"] *::before,
+html[data-platform="linux"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

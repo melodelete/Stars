@@ -107,9 +107,6 @@ package.json            # Scripts & dependencies
 * **Keybinds**
 * **Metadata Editor**
 * **Phone Remote**
-* **Themes & Appearance Customization**
-* **Persistent Playback State**
-* **Customizable Sorting & Filters**
 
 ## To-Do    
 * **Add Widgets to README**
