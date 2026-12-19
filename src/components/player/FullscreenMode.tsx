@@ -59,7 +59,9 @@ function AmbientSpectrum() {
     let lastDrawAt = 0;
     let lastFrameStamp = -1;
 
-    const draw = (frame: NonNullable<ReturnType<typeof getVisualizerFrame>>) => {
+    const draw = (
+      frame: NonNullable<ReturnType<typeof getVisualizerFrame>>,
+    ) => {
       const width = canvas.width;
       const height = canvas.height;
       if (width <= 0 || height <= 0) return;

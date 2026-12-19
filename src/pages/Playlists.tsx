@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type UIEvent as ReactUIEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ListMusic,
@@ -33,6 +34,8 @@ import {
 } from "lucide-react";
 import { TrackRow } from "../components/TrackRow";
 import { DynamicPlaylistEditor } from "../components/playlists/DynamicPlaylistEditor";
+import { usePresence } from "../hooks/usePresence";
+import { runViewTransition } from "../lib/viewTransitions";
 import {
   parseDynamicRules,
   serializeDynamicRules,
@@ -304,9 +307,7 @@ export function Playlists() {
     (state) => state.removeTrackFromPlaylist,
   );
   const pinnedPlaylistIds = useStore((state) => state.pinnedPlaylistIds);
-  const togglePlaylistPinned = useStore(
-    (state) => state.togglePlaylistPinned,
-  );
+  const togglePlaylistPinned = useStore((state) => state.togglePlaylistPinned);
   const recordPlaylistPlay = useStore((state) => state.recordPlaylistPlay);
   const selectedTrack = useStore((state) => state.selectedTrack);
   const playingTrackId = useStore((state) => state.playingTrackId);
@@ -336,6 +337,7 @@ export function Playlists() {
   const [renameValue, setRenameValue] = useState("");
   const [isSmartEditorOpen, setIsSmartEditorOpen] = useState(false);
   const [editingSmartId, setEditingSmartId] = useState<number | null>(null);
+  const [smartEditorSession, setSmartEditorSession] = useState(0);
   const [smartEditorBusy, setSmartEditorBusy] = useState(false);
   const [smartEditorError, setSmartEditorError] = useState<string | null>(null);
   const [isCreatePlaylistModalOpen, setIsCreatePlaylistModalOpen] =
@@ -362,6 +364,12 @@ export function Playlists() {
 
   const detailHeaderRef = useRef<HTMLElement | null>(null);
   const playlistBrowserSearchRef = useRef<HTMLInputElement>(null);
+  const createPlaylistPresence = usePresence(
+    isCreatePlaylistModalOpen ? true : null,
+  );
+  const smartEditorPresence = usePresence(
+    isSmartEditorOpen ? { editingId: editingSmartId } : null,
+  );
 
   useEffect(() => {
     void loadPlaylists().catch((reason: unknown) =>
@@ -430,6 +438,7 @@ export function Playlists() {
 
   const handleOpenSmartEditor = (playlistId: number | null) => {
     setEditingSmartId(playlistId);
+    setSmartEditorSession((session) => session + 1);
     setSmartEditorError(null);
     setIsSmartEditorOpen(true);
     setIsContextMenuOpen(false);
@@ -446,18 +455,11 @@ export function Playlists() {
       if (editingSmartId !== null) {
         await updateDynamicPlaylist(editingSmartId, playlistName, rulesJson);
       } else {
-        const playlistId = await createDynamicPlaylist(
-          playlistName,
-          rulesJson,
-        );
+        const playlistId = await createDynamicPlaylist(playlistName, rulesJson);
         setIsPlaylistBrowser(false);
-        setSearchParams(
-          { playlist: String(playlistId) },
-          { replace: true },
-        );
+        setSearchParams({ playlist: String(playlistId) }, { replace: true });
       }
       setIsSmartEditorOpen(false);
-      setEditingSmartId(null);
     } catch (reason) {
       setSmartEditorError(
         reason instanceof Error ? reason.message : String(reason),
@@ -517,28 +519,36 @@ export function Playlists() {
 
   const selectPlaylist = async (playlistId: number) => {
     setError(null);
-    setIsPlaylistBrowser(false);
-    setSearchParams({ playlist: String(playlistId) }, { replace: true });
-    await loadPlaylistTracks(playlistId).catch((reason: unknown) =>
-      setError(reason instanceof Error ? reason.message : String(reason)),
-    );
+    await runViewTransition(async () => {
+      await loadPlaylistTracks(playlistId).catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : String(reason)),
+      );
+      flushSync(() => {
+        setIsPlaylistBrowser(false);
+        setSearchParams({ playlist: String(playlistId) }, { replace: true });
+      });
+    }, "playlist-context-forward");
   };
 
   const handleBack = () => {
     const fromSidebar = Boolean(
       (location.state as { fromSidebar?: boolean } | null)?.fromSidebar,
     );
-    setIsPlaylistBrowser(true);
-    setTrackSearchQuery("");
-    if (fromSidebar) {
-      clearSelectedPlaylist();
-      navigate(-1);
-      return;
-    }
-    // Let the URL clear before dropping the selection. Otherwise the
-    // playlistParam effect sees a null selection and reloads the playlist,
-    // which makes Back appear to do nothing on the first click.
-    setSearchParams({}, { replace: true });
+    void runViewTransition(() => {
+      flushSync(() => {
+        setIsPlaylistBrowser(true);
+        setTrackSearchQuery("");
+        if (fromSidebar) {
+          clearSelectedPlaylist();
+          navigate(-1);
+          return;
+        }
+        // Let the URL clear before dropping the selection. Otherwise the
+        // playlistParam effect sees a null selection and reloads the playlist,
+        // which makes Back appear to do nothing on the first click.
+        setSearchParams({}, { replace: true });
+      });
+    }, "playlist-context-backward");
   };
 
   const handleImportPlaylist = async () => {
@@ -1386,9 +1396,8 @@ export function Playlists() {
           style={{ left: contextMenuPosition.x, top: contextMenuPosition.y }}
           role="menu"
         >
-          {playlists.find(
-            (playlist) => playlist.id === contextMenuPlaylistId,
-          )?.kind === "dynamic" ? (
+          {playlists.find((playlist) => playlist.id === contextMenuPlaylistId)
+            ?.kind === "dynamic" ? (
             <button
               role="menuitem"
               onClick={() => handleOpenSmartEditor(contextMenuPlaylistId!)}
@@ -1487,9 +1496,11 @@ export function Playlists() {
         </div>
       )}
 
-      {isCreatePlaylistModalOpen && (
+      {createPlaylistPresence.shouldRender && (
         <div
           className="modal-overlay"
+          data-presence={createPlaylistPresence.phase}
+          aria-hidden={createPlaylistPresence.phase === "exiting"}
           onClick={() => setIsCreatePlaylistModalOpen(false)}
         >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
@@ -1537,16 +1548,16 @@ export function Playlists() {
         </div>
       )}
 
-      {isSmartEditorOpen && (
+      {smartEditorPresence.shouldRender && (
         <DynamicPlaylistEditor
-          key={editingSmartId ?? "new"}
+          key={smartEditorSession}
+          presencePhase={smartEditorPresence.phase}
           initialName={editingSmartPlaylist?.name ?? ""}
           initialRules={smartEditorRules}
           busy={smartEditorBusy}
           error={smartEditorError}
           onCancel={() => {
             setIsSmartEditorOpen(false);
-            setEditingSmartId(null);
             setSmartEditorError(null);
           }}
           onSave={(playlistName, rules) =>

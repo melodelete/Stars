@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { useAnimatedAppNavigate } from "../hooks/useAnimatedAppNavigate";
 import {
   ExternalLink,
   Focus,
@@ -85,8 +85,7 @@ function buildVisibleGraph(
       .sort((a, b) => b.weight - a.weight);
     const neighborWeights = new Map<string, number>();
     for (const edge of incident) {
-      const neighbor =
-        edge.source === focusKey ? edge.target : edge.source;
+      const neighbor = edge.source === focusKey ? edge.target : edge.source;
       neighborWeights.set(
         neighbor,
         (neighborWeights.get(neighbor) ?? 0) + edge.weight,
@@ -101,8 +100,7 @@ function buildVisibleGraph(
     ]);
     const nodes = data.nodes.filter((node) => visibleKeys.has(node.key));
     const focusedEdges = incident.filter(
-      (edge) =>
-        visibleKeys.has(edge.source) && visibleKeys.has(edge.target),
+      (edge) => visibleKeys.has(edge.source) && visibleKeys.has(edge.target),
     );
     return {
       nodes,
@@ -129,8 +127,7 @@ function buildVisibleGraph(
       .slice(0, MAX_VISIBLE_NODES);
     const visibleKeys = new Set(nodes.map((node) => node.key));
     edges = edges.filter(
-      (edge) =>
-        visibleKeys.has(edge.source) && visibleKeys.has(edge.target),
+      (edge) => visibleKeys.has(edge.source) && visibleKeys.has(edge.target),
     );
   }
   return {
@@ -161,9 +158,12 @@ function layoutGraph(
   const centerX = width / 2;
   const centerY = height / 2;
   const xRadius = Math.max(80, width * 0.42);
-  const yRadius = Math.max(60, height * 0.40);
+  const yRadius = Math.max(60, height * 0.4);
   const maxTracks = Math.max(1, ...nodes.map((node) => node.track_count));
-  const maxDegree = Math.max(1, ...nodes.map((node) => degrees.get(node.key) ?? 0));
+  const maxDegree = Math.max(
+    1,
+    ...nodes.map((node) => degrees.get(node.key) ?? 0),
+  );
   const positioned: PositionedNode[] = [];
 
   if (focusKey && sorted.some((node) => node.key === focusKey)) {
@@ -174,7 +174,8 @@ function layoutGraph(
       x: centerX,
       y: centerY,
       radius:
-        16 + 10 * Math.sqrt(focus.track_count / maxTracks) +
+        16 +
+        10 * Math.sqrt(focus.track_count / maxTracks) +
         (focusDegree / maxDegree) * 4,
       degree: focusDegree,
     });
@@ -190,7 +191,9 @@ function layoutGraph(
         ...node,
         x: centerX + Math.cos(angle) * xRadius * spread,
         y: centerY + Math.sin(angle) * yRadius * spread,
-        radius: 8 + 10 * Math.sqrt(node.track_count / maxTracks) +
+        radius:
+          8 +
+          10 * Math.sqrt(node.track_count / maxTracks) +
           (degree / maxDegree) * 2,
         degree,
       });
@@ -207,7 +210,9 @@ function layoutGraph(
         ...node,
         x: centerX + Math.cos(angle) * xRadius * spread,
         y: centerY + Math.sin(angle) * yRadius * spread,
-        radius: 8 + 11 * Math.sqrt(node.track_count / maxTracks) +
+        radius:
+          8 +
+          11 * Math.sqrt(node.track_count / maxTracks) +
           (degree / maxDegree) * 2,
         degree,
       });
@@ -223,7 +228,7 @@ function shortName(name: string): string {
 }
 
 export function Graph() {
-  const navigate = useNavigate();
+  const navigate = useAnimatedAppNavigate();
   const enabled = useGraphStore((state) => state.enabled);
   const fetchArtistTracks = useStore((state) => state.fetchArtistTracks);
   const setLibraryView = useStore((state) => state.setLibraryView);
@@ -269,9 +274,7 @@ export function Graph() {
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
-          setError(
-            reason instanceof Error ? reason.message : String(reason),
-          );
+          setError(reason instanceof Error ? reason.message : String(reason));
         }
       })
       .finally(() => {
@@ -331,7 +334,10 @@ export function Graph() {
   }, [data, loading, error, enabled]);
 
   const visible = useMemo(
-    () => (data ? buildVisibleGraph(data, edgeStrength, mode, focusKey, focusLimit) : null),
+    () =>
+      data
+        ? buildVisibleGraph(data, edgeStrength, mode, focusKey, focusLimit)
+        : null,
     [data, edgeStrength, mode, focusKey, focusLimit],
   );
   const layout = useMemo(
@@ -411,9 +417,7 @@ export function Graph() {
   const submitSearch = () => {
     const query = search.trim().toLowerCase();
     if (!query || !data) return;
-    const exact = data.nodes.find(
-      (node) => node.name.toLowerCase() === query,
-    );
+    const exact = data.nodes.find((node) => node.name.toLowerCase() === query);
     const match =
       exact ??
       data.nodes.find((node) => node.name.toLowerCase().includes(query));
@@ -480,10 +484,9 @@ export function Graph() {
   }
 
   const hasGraph = Boolean(data && data.nodes.length && data.edges.length);
-  const maxEdgeWeight = data?.edges.reduce(
-    (maximum, edge) => Math.max(maximum, edge.weight),
-    1,
-  ) ?? 1;
+  const maxEdgeWeight =
+    data?.edges.reduce((maximum, edge) => Math.max(maximum, edge.weight), 1) ??
+    1;
 
   const focusNode = data?.nodes.find((node) => node.key === focusKey);
   const sceneKey = `${mode}-${focusKey ?? "all"}-${focusLimit}-${edgeStrength}-${visible?.nodes.length ?? 0}-${visible?.edges.length ?? 0}`;
@@ -533,93 +536,105 @@ export function Graph() {
               transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
             >
               <g key={sceneKey} className="graph-scene">
-              {visible?.edges.map((edge, edgeIndex) => {
-                const source = layout.byKey.get(edge.source);
-                const target = layout.byKey.get(edge.target);
-                if (!source || !target) return null;
-                const active =
-                  activeKey === edge.source || activeKey === edge.target;
-                const weightRatio = edge.weight / Math.max(1, maxEdgeWeight);
-                const length = Math.hypot(
-                  target.x - source.x,
-                  target.y - source.y,
-                );
-                return (
-                  <line
-                    key={`${edge.source}-${edge.target}`}
-                    className={`graph-edge${active ? " is-active" : ""}`}
-                    x1={source.x}
-                    y1={source.y}
-                    x2={target.x}
-                    y2={target.y}
-                    strokeWidth={active ? 1.2 + weightRatio * 1.8 : 0.6 + weightRatio * 0.8}
-                    strokeOpacity={
-                      activeKey ? (active ? 0.62 + weightRatio * 0.24 : 0.045) : 0.1 + weightRatio * 0.16
-                    }
-                    style={
-                      {
-                        strokeDasharray: length,
-                        "--graph-edge-length": length,
-                        animationDelay: `${Math.min(edgeIndex * 2, 320)}ms`,
-                      } as CSSProperties
-                    }
-                  />
-                );
-              })}
-              {layout.nodes.map((node, nodeIndex) => {
-                const active = activeKey === node.key;
-                const selected = selectedKey === node.key;
-                const dimmed = highlightedKeys !== null && !highlightedKeys.has(node.key);
-                const showLabel =
-                  viewport.zoom >= 0.72 ||
-                  active ||
-                  selected ||
-                  (mode === "focus" && focusKey === node.key);
-                return (
-                  <g
-                    key={node.key}
-                    className={`graph-node${active ? " is-active" : ""}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`}
-                    transform={`translate(${node.x} ${node.y})`}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onPointerEnter={() => setHoveredKey(node.key)}
-                    onPointerLeave={() => setHoveredKey(null)}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setSelectedKey(node.key);
-                      setSettingsOpen(false);
-                    }}
-                    onDoubleClick={(event) => {
-                      event.stopPropagation();
-                      void openArtist(node.name);
-                    }}
-                  >
+                {visible?.edges.map((edge, edgeIndex) => {
+                  const source = layout.byKey.get(edge.source);
+                  const target = layout.byKey.get(edge.target);
+                  if (!source || !target) return null;
+                  const active =
+                    activeKey === edge.source || activeKey === edge.target;
+                  const weightRatio = edge.weight / Math.max(1, maxEdgeWeight);
+                  const length = Math.hypot(
+                    target.x - source.x,
+                    target.y - source.y,
+                  );
+                  return (
+                    <line
+                      key={`${edge.source}-${edge.target}`}
+                      className={`graph-edge${active ? " is-active" : ""}`}
+                      x1={source.x}
+                      y1={source.y}
+                      x2={target.x}
+                      y2={target.y}
+                      strokeWidth={
+                        active
+                          ? 1.2 + weightRatio * 1.8
+                          : 0.6 + weightRatio * 0.8
+                      }
+                      strokeOpacity={
+                        activeKey
+                          ? active
+                            ? 0.62 + weightRatio * 0.24
+                            : 0.045
+                          : 0.1 + weightRatio * 0.16
+                      }
+                      style={
+                        {
+                          strokeDasharray: length,
+                          "--graph-edge-length": length,
+                          animationDelay: `${Math.min(edgeIndex * 2, 320)}ms`,
+                        } as CSSProperties
+                      }
+                    />
+                  );
+                })}
+                {layout.nodes.map((node, nodeIndex) => {
+                  const active = activeKey === node.key;
+                  const selected = selectedKey === node.key;
+                  const dimmed =
+                    highlightedKeys !== null && !highlightedKeys.has(node.key);
+                  const showLabel =
+                    viewport.zoom >= 0.72 ||
+                    active ||
+                    selected ||
+                    (mode === "focus" && focusKey === node.key);
+                  return (
                     <g
-                      className="graph-node-pop"
-                      style={{
-                        animationDelay: `${Math.min(nodeIndex * 6, 360)}ms`,
+                      key={node.key}
+                      className={`graph-node${active ? " is-active" : ""}${selected ? " is-selected" : ""}${dimmed ? " is-dimmed" : ""}`}
+                      transform={`translate(${node.x} ${node.y})`}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onPointerEnter={() => setHoveredKey(node.key)}
+                      onPointerLeave={() => setHoveredKey(null)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedKey(node.key);
+                        setSettingsOpen(false);
+                      }}
+                      onDoubleClick={(event) => {
+                        event.stopPropagation();
+                        void openArtist(node.name);
                       }}
                     >
-                      <circle className="graph-node-halo" r={node.radius + 5} />
-                      <circle className="graph-node-core" r={node.radius} />
-                      {showLabel && (
-                        <text
-                          x={
-                            node.x > canvasSize.width / 2
-                              ? -(node.radius + 7)
-                              : node.radius + 7
-                          }
-                          y={4}
-                          textAnchor={
-                            node.x > canvasSize.width / 2 ? "end" : "start"
-                          }
-                        >
-                          {shortName(node.name)}
-                        </text>
-                      )}
+                      <g
+                        className="graph-node-pop"
+                        style={{
+                          animationDelay: `${Math.min(nodeIndex * 6, 360)}ms`,
+                        }}
+                      >
+                        <circle
+                          className="graph-node-halo"
+                          r={node.radius + 5}
+                        />
+                        <circle className="graph-node-core" r={node.radius} />
+                        {showLabel && (
+                          <text
+                            x={
+                              node.x > canvasSize.width / 2
+                                ? -(node.radius + 7)
+                                : node.radius + 7
+                            }
+                            y={4}
+                            textAnchor={
+                              node.x > canvasSize.width / 2 ? "end" : "start"
+                            }
+                          >
+                            {shortName(node.name)}
+                          </text>
+                        )}
+                      </g>
                     </g>
-                  </g>
-                );
-              })}
+                  );
+                })}
               </g>
             </g>
           </svg>
@@ -711,7 +726,11 @@ export function Graph() {
                 />
               </div>
             </form>
-            <div className="graph-mode-toggle" role="group" aria-label="Graph scope">
+            <div
+              className="graph-mode-toggle"
+              role="group"
+              aria-label="Graph scope"
+            >
               <button
                 type="button"
                 className={mode === "full" ? "active" : ""}
@@ -740,7 +759,9 @@ export function Graph() {
                   max={Math.max(1, Math.min(5, maxEdgeWeight))}
                   step={1}
                   value={edgeStrength}
-                  onChange={(event) => setEdgeStrength(Number(event.target.value))}
+                  onChange={(event) =>
+                    setEdgeStrength(Number(event.target.value))
+                  }
                 />
                 <strong>{edgeStrength}+</strong>
               </div>
@@ -851,7 +872,8 @@ export function Graph() {
             )}
             {visible?.usedFallback && (
               <span className="graph-status-pill graph-status-pill-accent">
-                Showing {visible.threshold}+ links because the filter hid everything.
+                Showing {visible.threshold}+ links because the filter hid
+                everything.
               </span>
             )}
             {visible?.capped && (
@@ -868,7 +890,9 @@ export function Graph() {
               <button
                 type="button"
                 className="graph-status-pill graph-status-pill-button"
-                onClick={() => setFocusLimit((limit) => limit + FOCUS_LIMIT_STEP)}
+                onClick={() =>
+                  setFocusLimit((limit) => limit + FOCUS_LIMIT_STEP)
+                }
               >
                 Show More ({visible.hiddenNeighbors})
               </button>

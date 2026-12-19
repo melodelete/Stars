@@ -8,6 +8,7 @@ import {
 import { useMetadataEditorStore } from "../../stores/metadataEditorStore";
 import { useAudioStore } from "../../stores/useAudioStore";
 import { useStore } from "../../store";
+import { usePresence } from "../../hooks/usePresence";
 
 interface MetadataDraft {
   title: string;
@@ -97,7 +98,7 @@ function applyMetadataToStores(updated: Track) {
     );
   void useStore
     .getState()
-    .fetchArtists()
+    .fetchArtists(undefined, true)
     .catch((error: unknown) =>
       console.error("Could not refresh artists after metadata edit", error),
     );
@@ -112,13 +113,16 @@ function applyMetadataToStores(updated: Track) {
 export function MetadataEditorModal() {
   const track = useMetadataEditorStore((state) => state.track);
   const close = useMetadataEditorStore((state) => state.close);
+  const presence = usePresence(track);
+  const activeTrack = presence.presentValue;
   const [draft, setDraft] = useState<MetadataDraft | null>(null);
   const [initialDraft, setInitialDraft] = useState<MetadataDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const next = track ? draftFromTrack(track) : null;
+    if (!track) return;
+    const next = draftFromTrack(track);
     setDraft(next);
     setInitialDraft(next);
     setError("");
@@ -126,11 +130,16 @@ export function MetadataEditorModal() {
   }, [track]);
 
   const dirty = useMemo(
-    () => Boolean(draft && initialDraft && JSON.stringify(draft) !== JSON.stringify(initialDraft)),
+    () =>
+      Boolean(
+        draft &&
+        initialDraft &&
+        JSON.stringify(draft) !== JSON.stringify(initialDraft),
+      ),
     [draft, initialDraft],
   );
 
-  if (!track || !draft) return null;
+  if (!activeTrack || !draft || !presence.shouldRender) return null;
 
   const setField = (key: keyof MetadataDraft, value: string) => {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
@@ -146,7 +155,11 @@ export function MetadataEditorModal() {
     const discNo = parseOptionalInteger(draft.discNo, "Disc number");
     const discTotal = parseOptionalInteger(draft.discTotal, "Disc total");
     const validationError =
-      year.error ?? trackNo.error ?? trackTotal.error ?? discNo.error ?? discTotal.error;
+      year.error ??
+      trackNo.error ??
+      trackTotal.error ??
+      discNo.error ??
+      discTotal.error;
     if (validationError) {
       setError(validationError);
       return;
@@ -165,7 +178,7 @@ export function MetadataEditorModal() {
     };
     setBusy(true);
     try {
-      const updated = await libraryUpdateTrackMetadata(track.path, update);
+      const updated = await libraryUpdateTrackMetadata(activeTrack.path, update);
       applyMetadataToStores(updated);
       close();
     } catch (reason) {
@@ -178,6 +191,8 @@ export function MetadataEditorModal() {
     <div
       className="modal-overlay"
       role="presentation"
+      data-presence={presence.phase}
+      aria-hidden={presence.phase === "exiting"}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) close();
       }}
@@ -194,8 +209,8 @@ export function MetadataEditorModal() {
             <span className="metadata-editor-eyebrow">
               <Music2 size={12} /> METADATA EDITOR
             </span>
-            <h2>{track.title || track.path.split(/[\\/]/).pop()}</h2>
-            <p title={track.path}>{track.path}</p>
+            <h2>{activeTrack.title || activeTrack.path.split(/[\\/]/).pop()}</h2>
+            <p title={activeTrack.path}>{activeTrack.path}</p>
           </div>
           <button
             type="button"
@@ -211,43 +226,93 @@ export function MetadataEditorModal() {
         <div className="metadata-editor-grid">
           <label className="metadata-field metadata-field-wide">
             <span>Title</span>
-            <input className="settings-select" value={draft.title} onChange={(event) => setField("title", event.target.value)} />
+            <input
+              className="settings-select"
+              value={draft.title}
+              onChange={(event) => setField("title", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Artist</span>
-            <input className="settings-select" value={draft.artist} onChange={(event) => setField("artist", event.target.value)} />
+            <input
+              className="settings-select"
+              value={draft.artist}
+              onChange={(event) => setField("artist", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Album Artist</span>
-            <input className="settings-select" value={draft.albumArtist} onChange={(event) => setField("albumArtist", event.target.value)} />
+            <input
+              className="settings-select"
+              value={draft.albumArtist}
+              onChange={(event) => setField("albumArtist", event.target.value)}
+            />
           </label>
           <label className="metadata-field metadata-field-wide">
             <span>Album</span>
-            <input className="settings-select" value={draft.album} onChange={(event) => setField("album", event.target.value)} />
+            <input
+              className="settings-select"
+              value={draft.album}
+              onChange={(event) => setField("album", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Genre</span>
-            <input className="settings-select" value={draft.genre} onChange={(event) => setField("genre", event.target.value)} />
+            <input
+              className="settings-select"
+              value={draft.genre}
+              onChange={(event) => setField("genre", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Year</span>
-            <input className="settings-select" type="number" min={0} value={draft.year} onChange={(event) => setField("year", event.target.value)} />
+            <input
+              className="settings-select"
+              type="number"
+              min={0}
+              value={draft.year}
+              onChange={(event) => setField("year", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Track #</span>
-            <input className="settings-select" type="number" min={0} value={draft.trackNo} onChange={(event) => setField("trackNo", event.target.value)} />
+            <input
+              className="settings-select"
+              type="number"
+              min={0}
+              value={draft.trackNo}
+              onChange={(event) => setField("trackNo", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Track Total</span>
-            <input className="settings-select" type="number" min={0} value={draft.trackTotal} onChange={(event) => setField("trackTotal", event.target.value)} />
+            <input
+              className="settings-select"
+              type="number"
+              min={0}
+              value={draft.trackTotal}
+              onChange={(event) => setField("trackTotal", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Disc #</span>
-            <input className="settings-select" type="number" min={0} value={draft.discNo} onChange={(event) => setField("discNo", event.target.value)} />
+            <input
+              className="settings-select"
+              type="number"
+              min={0}
+              value={draft.discNo}
+              onChange={(event) => setField("discNo", event.target.value)}
+            />
           </label>
           <label className="metadata-field">
             <span>Disc Total</span>
-            <input className="settings-select" type="number" min={0} value={draft.discTotal} onChange={(event) => setField("discTotal", event.target.value)} />
+            <input
+              className="settings-select"
+              type="number"
+              min={0}
+              value={draft.discTotal}
+              onChange={(event) => setField("discTotal", event.target.value)}
+            />
           </label>
         </div>
 

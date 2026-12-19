@@ -1,3 +1,4 @@
+import type { AppViewTransitionDirection } from "./appViewMotion";
 export interface StarsViewTransition {
   finished: Promise<void>;
   ready: Promise<void>;
@@ -116,19 +117,26 @@ export async function runViewTransition(
     }
     void transition.finished.finally(() => {
       const completedClassNames = scopeClassNames.filter(
-        (className) =>
-          activeScopedTransitions.get(className) === transition,
+        (className) => activeScopedTransitions.get(className) === transition,
       );
       for (const className of completedClassNames) {
         activeScopedTransitions.delete(className);
       }
       if (completedClassNames.length > 0) {
-        document.documentElement.classList.remove(
-          ...completedClassNames,
-        );
+        document.documentElement.classList.remove(...completedClassNames);
       }
     });
   }
 
   await transition.updateCallbackDone;
+}
+
+
+export function runAppViewTransition(
+  update: () => void | Promise<void>,
+  direction: AppViewTransitionDirection = null,
+): void {
+  const scopeClassNames = ["app-view-transition-active"];
+  if (direction) scopeClassNames.push(`app-view-transition-${direction}`);
+  void runViewTransition(update, scopeClassNames);
 }

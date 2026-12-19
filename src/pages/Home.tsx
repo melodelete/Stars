@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Shuffle, Clock, Filter } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { useAudioControls } from "@/hooks/useAudioEvents";
-import { normalizePersistedBoolean, usePersistedUiState } from "../lib/persistedUiState";
+import { useAnimatedAppNavigate } from "@/hooks/useAnimatedAppNavigate";
+import {
+  normalizePersistedBoolean,
+  usePersistedUiState,
+} from "../lib/persistedUiState";
 import {
   libraryAlbumTracks,
   libraryCounts,
@@ -29,7 +32,7 @@ export function Home() {
   const listeningStats = useStore((state) => state.listeningStats);
   const loadListeningStats = useStore((state) => state.loadListeningStats);
   const loadRecentTracks = useStore((state) => state.loadRecentTracks);
-  const navigate = useNavigate();
+  const navigate = useAnimatedAppNavigate();
   const { playCollection, queueCollection } = useAudioControls();
 
   const [homeDataLoaded, setHomeDataLoaded] = useState(false);
@@ -154,92 +157,94 @@ export function Home() {
         onOpenLibrary={() => navigate("/settings?section=library")}
       />
 
-      {hasLibraryContent && <main className="home-content">
-        {recentListeningTracks.length > 0 ? (
+      {hasLibraryContent && (
+        <main className="home-content">
+          {recentListeningTracks.length > 0 ? (
+            <HomeAlbumSection
+              header={
+                <HomeSectionHeader title="Recent Listening">
+                  <Clock size={12} style={{ opacity: 0.5 }} />
+                </HomeSectionHeader>
+              }
+              items={recentListeningTracks}
+              onOpen={(id) => {
+                const rt = recentTracks.find(
+                  (r: RecentTrack) => `recent-${r.track.id}` === id,
+                );
+                if (rt) {
+                  // Navigate to library view for this track
+                  navigate("/library");
+                }
+              }}
+              onPlay={(id) => {
+                const index = recentTracks.findIndex(
+                  (r: RecentTrack) => `recent-${r.track.id}` === id,
+                );
+                if (index >= 0)
+                  void playCollection(
+                    recentTracks.map((r: RecentTrack) => r.track),
+                    index,
+                  );
+              }}
+              reason={`Played ${new Date(recentTracks[0]?.last_played || "").toLocaleDateString()}`}
+            />
+          ) : (
+            <section className="home-section home-section--empty">
+              <HomeSectionHeader title="Recent Listening" />
+              <div className="home-empty-state">
+                <Clock size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
+                <p>Play something first :(</p>
+              </div>
+            </section>
+          )}
+
           <HomeAlbumSection
             header={
-              <HomeSectionHeader title="Recent Listening">
-                <Clock size={12} style={{ opacity: 0.5 }} />
+              <HomeSectionHeader title="Rediscover">
+                <button
+                  className="home-refresh"
+                  onClick={() => {
+                    void fetchAlbums(undefined, 12, hideSingles, true);
+                  }}
+                  aria-label="Shuffle rediscover albums"
+                >
+                  <Shuffle size={12} /> Shuffle
+                </button>
+                <button
+                  className={`home-refresh${!hideSingles ? " active" : ""}`}
+                  onClick={() => setHideSingles((value) => !value)}
+                  aria-pressed={hideSingles}
+                  aria-label={hideSingles ? "Include singles" : "Hide singles"}
+                  title={hideSingles ? "Include singles" : "Hide singles"}
+                >
+                  <Filter size={12} /> Singles
+                </button>
               </HomeSectionHeader>
             }
-            items={recentListeningTracks}
+            items={recentAlbums}
             onOpen={(id) => {
-              const rt = recentTracks.find(
-                (r: RecentTrack) => `recent-${r.track.id}` === id,
-              );
-              if (rt) {
-                // Navigate to library view for this track
+              const album = albums.find((a) => String(a.id) === id);
+              if (!album) return;
+              void fetchAlbumTracks(
+                album.title,
+                album.album_artist ?? undefined,
+              ).then((tracks) => {
+                queueCollection(tracks);
                 navigate("/library");
-              }
+              });
             }}
             onPlay={(id) => {
-              const index = recentTracks.findIndex(
-                (r: RecentTrack) => `recent-${r.track.id}` === id,
-              );
-              if (index >= 0)
-                void playCollection(
-                  recentTracks.map((r: RecentTrack) => r.track),
-                  index,
-                );
+              const album = albums.find((a) => String(a.id) === id);
+              if (!album) return;
+              void libraryAlbumTracks(
+                album.title,
+                album.album_artist ?? undefined,
+              ).then((tracks) => playCollection(tracks));
             }}
-            reason={`Played ${new Date(recentTracks[0]?.last_played || "").toLocaleDateString()}`}
+            reason="From your library"
           />
-        ) : (
-          <section className="home-section home-section--empty">
-            <HomeSectionHeader title="Recent Listening" />
-            <div className="home-empty-state">
-              <Clock size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
-              <p>Play something first :(</p>
-            </div>
-          </section>
-        )}
-
-        <HomeAlbumSection
-          header={
-            <HomeSectionHeader title="Rediscover">
-              <button
-                className="home-refresh"
-                onClick={() => {
-                  void fetchAlbums(undefined, 12, hideSingles, true);
-                }}
-                aria-label="Shuffle rediscover albums"
-              >
-                <Shuffle size={12} /> Shuffle
-              </button>
-              <button
-                className={`home-refresh${!hideSingles ? " active" : ""}`}
-                onClick={() => setHideSingles((value) => !value)}
-                aria-pressed={hideSingles}
-                aria-label={hideSingles ? "Include singles" : "Hide singles"}
-                title={hideSingles ? "Include singles" : "Hide singles"}
-              >
-                <Filter size={12} /> Singles
-              </button>
-            </HomeSectionHeader>
-          }
-          items={recentAlbums}
-          onOpen={(id) => {
-            const album = albums.find((a) => String(a.id) === id);
-            if (!album) return;
-            void fetchAlbumTracks(
-              album.title,
-              album.album_artist ?? undefined,
-            ).then((tracks) => {
-              queueCollection(tracks);
-              navigate("/library");
-            });
-          }}
-          onPlay={(id) => {
-            const album = albums.find((a) => String(a.id) === id);
-            if (!album) return;
-            void libraryAlbumTracks(
-              album.title,
-              album.album_artist ?? undefined,
-            ).then((tracks) => playCollection(tracks));
-          }}
-          reason="From your library"
-        />
-      </main>}
+        </main>
+      )}
     </div>
   );
 }

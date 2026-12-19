@@ -160,8 +160,6 @@ export function formatInputBinding(
   };
   const keyLabel =
     keyLabels[binding.key] ??
-    (binding.key.length === 1
-      ? binding.key.toUpperCase()
-      : binding.key);
+    (binding.key.length === 1 ? binding.key.toUpperCase() : binding.key);
   return [...modifierLabels, keyLabel].join(" + ");
 }

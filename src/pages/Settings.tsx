@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { useAnimatedAppNavigate } from "../hooks/useAnimatedAppNavigate";
 import {
   Settings as SettingsIcon,
   FolderOpen,
@@ -1621,7 +1622,7 @@ function ExperimentalSection({
 }: {
   activeSection: SettingsSectionId;
 }) {
-  const navigate = useNavigate();
+  const navigate = useAnimatedAppNavigate();
   const graphEnabled = useGraphStore((state) => state.enabled);
   const setGraphEnabled = useGraphStore((state) => state.setEnabled);
 
@@ -1907,12 +1908,11 @@ export function Settings() {
 
   const [searchParams] = useSearchParams();
   const sectionParam = searchParams.get("section");
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>(
-    () =>
-      sectionParam &&
-      SETTINGS_SECTIONS.some((section) => section.id === sectionParam)
-        ? (sectionParam as SettingsSectionId)
-        : "analyzer",
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(() =>
+    sectionParam &&
+    SETTINGS_SECTIONS.some((section) => section.id === sectionParam)
+      ? (sectionParam as SettingsSectionId)
+      : "analyzer",
   );
 
   useEffect(() => {

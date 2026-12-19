@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Music2, Share2 } from "lucide-react";
 import { useStore } from "../store";
-import { normalizePersistedEnum, usePersistedUiState } from "../lib/persistedUiState";
+import {
+  normalizePersistedEnum,
+  usePersistedUiState,
+} from "../lib/persistedUiState";
 import { useAudioControls } from "../hooks/useAudioEvents";
+import { usePresence } from "../hooks/usePresence";
 import {
   libraryAlbumTracks,
   libraryArtistTracks,
@@ -223,6 +227,7 @@ export function Stats() {
   );
   const [shareSnapshot, setShareSnapshot] =
     useState<ListeningStatsDashboard | null>(null);
+  const sharePresence = usePresence(shareSnapshot);
   const checkpointTimeout = useRef<number | null>(null);
 
   const refresh = useCallback(
@@ -527,10 +532,11 @@ export function Stats() {
         </>
       )}
 
-      {shareSnapshot && (
+      {sharePresence.shouldRender && (
         <StatsShareModal
           isOpen
-          snapshot={shareSnapshot}
+          presencePhase={sharePresence.phase}
+          snapshot={sharePresence.presentValue}
           onClose={() => setShareSnapshot(null)}
         />
       )}
@@ -540,17 +546,24 @@ export function Stats() {
 
 function StatsShareModal({
   isOpen,
+  presencePhase = "entered",
   snapshot,
   onClose,
 }: {
   isOpen: boolean;
+  presencePhase?: "entered" | "entering" | "exiting" | "exited";
   snapshot: ListeningStatsDashboard | null;
   onClose: () => void;
 }) {
-  if (!isOpen || !snapshot) return null;
+  if (!snapshot || (!isOpen && presencePhase !== "exiting")) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      data-presence={presencePhase}
+      aria-hidden={presencePhase === "exiting"}
+      onClick={onClose}
+    >
       <div
         className="modal-content"
         onClick={(event) => event.stopPropagation()}

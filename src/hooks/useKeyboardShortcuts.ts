@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useNavigate } from "react-router-dom";
+import { useAnimatedAppNavigate } from "./useAnimatedAppNavigate";
 import {
   INPUT_ACTION_DEFINITIONS,
   SEEK_STEP_SECONDS,
@@ -76,7 +77,11 @@ function resolveBindingAction(binding: InputBinding): InputActionId | null {
   const overrides = useInputBindingStore.getState().overrides;
   for (const definition of INPUT_ACTION_DEFINITIONS) {
     const slots = getEffectiveBindingSlots(definition.id, overrides);
-    if (slots.some((candidate) => candidate && inputBindingsEqual(candidate, binding))) {
+    if (
+      slots.some(
+        (candidate) => candidate && inputBindingsEqual(candidate, binding),
+      )
+    ) {
       return definition.id;
     }
   }
@@ -107,6 +112,7 @@ async function playFromStart(path: string): Promise<void> {
 
 export function useKeyboardShortcuts(): void {
   const navigate = useNavigate();
+  const animatedNavigate = useAnimatedAppNavigate();
 
   const dispatchAction = useCallback(
     (actionId: InputActionId) => {
@@ -144,14 +150,13 @@ export function useKeyboardShortcuts(): void {
         const next = clamp(volume, 0, 1);
         audio.setVolume(next);
         void invoke("audio_set_volume", { volume: next }).catch(
-          (error: unknown) =>
-            console.error("Could not set volume", error),
+          (error: unknown) => console.error("Could not set volume", error),
         );
       };
 
       switch (actionId) {
         case "keybinds-open":
-          navigate("/settings?section=keybinds");
+          animatedNavigate("/settings?section=keybinds");
           return;
         case "ui-scale-increase":
           theme.setUiScalePercent(
@@ -247,7 +252,7 @@ export function useKeyboardShortcuts(): void {
             pathname === "/playlists" &&
             new URLSearchParams(window.location.search).has("playlist")
           ) {
-            navigate("/playlists");
+            animatedNavigate("/playlists");
             return;
           }
           navigate(-1);
@@ -302,4 +307,3 @@ export function useKeyboardShortcuts(): void {
     };
   }, [dispatchAction]);
 }
-

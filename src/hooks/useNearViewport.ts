@@ -49,7 +49,11 @@ function scrollParent(element: Element): Element | null {
   let parent: Element | null = directParent;
   while (parent) {
     const overflow = getComputedStyle(parent).overflowY;
-    if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") {
+    if (
+      overflow === "auto" ||
+      overflow === "scroll" ||
+      overflow === "overlay"
+    ) {
       scrollRoots.set(directParent, parent);
       return parent;
     }

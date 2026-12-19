@@ -1,4 +1,5 @@
 # Stars
+
 A local music desktop player in Tauri.
 
 ## Running
@@ -13,7 +14,9 @@ npm run tauri build
 ```
 
 ## Troubleshooting
+
 - **Stars is damaged and can't be opened (MacOS):**
+
 ```bash
 # in your terminal!
 xattr -cr /Applications/Stars.app
@@ -21,19 +24,18 @@ xattr -cr /Applications/Stars.app
 
 ## Stack
 
-| Layer | Tech |
-|-------|------|
-| Framework | Tauri v2|
-| Frontend | React 19, TypeScript 6, Vite 6, Tailwind CSS 4 |
-| UI | Lucide React, Framer Motion, Sonner |
-| Audio | Symphonia 0.6 (decode) → Rubato 0.14 (resample) → CPAL 0.15 / native CoreAudio, ALSA, Windows outputs |
-| DSP | rustfft|
-| State | Zustand 5 |
-| Routing | React Router DOM 7 |
-| Database | SQLite via rusqlite |
-| Metadata | Lofty 0.22 , ID3, image |
-| Networking | reqwest, qrcode, keyring, playwire, sysinfo |
-
+| Layer      | Tech                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| Framework  | Tauri v2                                                                                              |
+| Frontend   | React 19, TypeScript 6, Vite 6, Tailwind CSS 4                                                        |
+| UI         | Lucide React, Framer Motion, Sonner                                                                   |
+| Audio      | Symphonia 0.6 (decode) → Rubato 0.14 (resample) → CPAL 0.15 / native CoreAudio, ALSA, Windows outputs |
+| DSP        | rustfft                                                                                               |
+| State      | Zustand 5                                                                                             |
+| Routing    | React Router DOM 7                                                                                    |
+| Database   | SQLite via rusqlite                                                                                   |
+| Metadata   | Lofty 0.22 , ID3, image                                                                               |
+| Networking | reqwest, qrcode, keyring, playwire, sysinfo                                                           |
 
 ## Layout
 
@@ -81,43 +83,47 @@ src-tauri/              # Backend
 package.json            # Scripts & dependencies
 ```
 
-
 ## Current Features
-* **Time Tracking**
-* **Audio Visualizers/Scopes**
-* **Bit-Perfect Playback (Experimental)**
-* **Exclusive DSP Playback**
-* **Ratings**
-* **Queue**
-* **Lyrics**
-* **Equalizer**
-* **Fullscreen**
-* **Mini Player**
-* **Integrity Check**
-* **Spatial Audio (untested)**
-* **Crossfade**
-* **Multichannel**  
-* **Normalization**
-* **Stereo Upmix**
-* **Discord RPC**
-* **Sleep Timer**
-* **Media Server Support (untested)**
-* **Smart Playlists**
-* **Library Graph**
-* **Keybinds**
-* **Metadata Editor**
-* **Phone Remote**
 
-## To-Do    
-* **Add Widgets to README**
-* **Add Performance stats to README**
-* **Optimize**
+- **Time Tracking**
+- **Audio Visualizers/Scopes**
+- **Bit-Perfect Playback (Experimental)**
+- **Exclusive DSP Playback**
+- **Ratings**
+- **Queue**
+- **Lyrics**
+- **Equalizer**
+- **Fullscreen**
+- **Mini Player**
+- **Integrity Check**
+- **Spatial Audio (untested)**
+- **Crossfade**
+- **Multichannel**
+- **Normalization**
+- **Stereo Upmix**
+- **Discord RPC**
+- **Sleep Timer**
+- **Media Server Support (untested)**
+- **Smart Playlists**
+- **Library Graph**
+- **Keybinds**
+- **Metadata Editor**
+- **Phone Remote**
+
+## To-Do
+
+- **Add Widgets to README**
+- **Add Performance stats to README**
+- **Optimize**
 
 ## License
+
 This project is licensed under the GNU General Public License v3.0. See LICENSE for the full text.
 
 ## Credits
+
 Inspired by Astra by Boof2015
 
 ## AI Declaration
+
 AI Was used to optimize code, and assist in audio playback

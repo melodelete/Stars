@@ -1,3 +1,4 @@
+import type { PresencePhase } from "../../hooks/usePresence";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
@@ -23,6 +24,7 @@ interface DynamicPlaylistEditorProps {
   initialRules: DynamicPlaylistRules;
   busy: boolean;
   error: string | null;
+  presencePhase?: PresencePhase;
   onCancel: () => void;
   onSave: (name: string, rules: DynamicPlaylistRules) => void;
 }
@@ -56,7 +58,10 @@ function conditionFieldKey(condition: DynamicCondition): string {
 }
 
 function conditionFromFieldKey(key: string): DynamicCondition {
-  const [kind, field] = key.split(":") as ["text" | "numeric" | "exact", string];
+  const [kind, field] = key.split(":") as [
+    "text" | "numeric" | "exact",
+    string,
+  ];
   if (kind === "numeric") {
     return {
       kind: "numeric",
@@ -101,18 +106,16 @@ export function DynamicPlaylistEditor({
   initialRules,
   busy,
   error,
+  presencePhase = "entered",
   onCancel,
   onSave,
 }: DynamicPlaylistEditorProps) {
   const [name, setName] = useState(initialName);
-  const [rules, setRules] = useState<DynamicPlaylistRules>(() =>
-    JSON.parse(JSON.stringify(initialRules)) as DynamicPlaylistRules,
+  const [rules, setRules] = useState<DynamicPlaylistRules>(
+    () => JSON.parse(JSON.stringify(initialRules)) as DynamicPlaylistRules,
   );
 
-  const updateCondition = (
-    index: number,
-    condition: DynamicCondition,
-  ) => {
+  const updateCondition = (index: number, condition: DynamicCondition) => {
     setRules((current) => {
       const conditions = [...current.conditions];
       conditions[index] = condition;
@@ -128,13 +131,10 @@ export function DynamicPlaylistEditor({
   };
 
   const complete =
-    rules.conditions.length > 0 &&
-    rules.conditions.every(conditionIsComplete);
+    rules.conditions.length > 0 && rules.conditions.every(conditionIsComplete);
   const validLimit =
     rules.limit === null ||
-    (Number.isInteger(rules.limit) &&
-      rules.limit >= 1 &&
-      rules.limit <= 5000);
+    (Number.isInteger(rules.limit) && rules.limit >= 1 && rules.limit <= 5000);
   const canSave = name.trim().length > 0 && complete && validLimit && !busy;
 
   const submit = (event: FormEvent) => {
@@ -147,6 +147,8 @@ export function DynamicPlaylistEditor({
     <div
       className="modal-overlay"
       role="presentation"
+      data-presence={presencePhase}
+      aria-hidden={presencePhase === "exiting"}
       onClick={onCancel}
     >
       <form
@@ -159,7 +161,9 @@ export function DynamicPlaylistEditor({
             <span className="dynamic-playlist-eyebrow">
               <Sparkles size={12} /> Smart playlist
             </span>
-            <h2>{initialName ? "Edit smart playlist" : "New smart playlist"}</h2>
+            <h2>
+              {initialName ? "Edit smart playlist" : "New smart playlist"}
+            </h2>
           </div>
           <button
             type="button"
@@ -383,8 +387,7 @@ export function DynamicPlaylistEditor({
                   ...current,
                   sort: {
                     ...current.sort,
-                    direction:
-                      event.target.value === "desc" ? "desc" : "asc",
+                    direction: event.target.value === "desc" ? "desc" : "asc",
                   },
                 }))
               }
@@ -404,9 +407,7 @@ export function DynamicPlaylistEditor({
               onChange={(event) =>
                 setRules((current) => ({
                   ...current,
-                  limit: event.target.value
-                    ? Number(event.target.value)
-                    : null,
+                  limit: event.target.value ? Number(event.target.value) : null,
                 }))
               }
             />

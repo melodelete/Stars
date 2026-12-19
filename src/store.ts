@@ -54,10 +54,12 @@ type PlayerStore = {
     query?: string | null;
     artist?: string | null;
     album?: string | null;
+    /** Refresh legacy artwork paths after the startup cache migration. */
+    force?: boolean;
   }) => Promise<void>;
   favoriteTracks: Track[];
   fetchFavoriteTracks: () => Promise<void>;
-  fetchArtists: (limit?: number) => Promise<void>;
+  fetchArtists: (limit?: number, force?: boolean) => Promise<void>;
   fetchAlbums: (
     artist?: string,
     limit?: number,
@@ -144,6 +146,12 @@ const ARTIST_ART_OVERRIDES_KEY = "stars-artist-art-overrides";
 const MAX_ART_CACHE_ENTRIES = 2048;
 const inflightTrackArt = new Map<string, Promise<void>>();
 const inflightArtistArt = new Map<string, Promise<void>>();
+let libraryTracksRequest: { key: string; promise: Promise<void> } | null = null;
+let loadedTracksKey: string | null = null;
+let loadedTracksRef: Track[] | null = null;
+let artistsRequest: { key: string; promise: Promise<void> } | null = null;
+let loadedArtistsKey: string | null = null;
+let loadedArtistsRef: Artist[] | null = null;
 let libraryAlbumsRequest: {
   key: string;
   promise: Promise<Album[]>;
@@ -268,15 +276,42 @@ export const useStore = create<PlayerStore>((set, get) => ({
   setScanProgress: (scanProgress) => set({ scanProgress }),
   loading: false,
   fetchTracks: async (args) => {
-    set({ loading: true });
-    const tracks = await api.libraryTracks({
+    const requestArgs = {
       offset: args?.offset ?? 0,
       limit: args?.limit ?? 50,
       query: args?.query ?? null,
       artist: args?.artist ?? null,
       album: args?.album ?? null,
-    });
-    set({ tracks, loading: false });
+    };
+    const key = JSON.stringify(requestArgs);
+    const force = args?.force ?? false;
+    const state = get();
+    if (!force && loadedTracksKey === key && state.tracks === loadedTracksRef) {
+      return;
+    }
+    if (!force && libraryTracksRequest?.key === key) {
+      await libraryTracksRequest.promise;
+      return;
+    }
+    set({ loading: true });
+    const promise = api
+      .libraryTracks(requestArgs)
+      .then((tracks) => {
+        loadedTracksKey = key;
+        loadedTracksRef = tracks;
+        set({ tracks, loading: false });
+      })
+      .catch((error: unknown) => {
+        set({ loading: false });
+        throw error;
+      });
+    const request = { key, promise };
+    libraryTracksRequest = request;
+    try {
+      await promise;
+    } finally {
+      if (libraryTracksRequest === request) libraryTracksRequest = null;
+    }
   },
   favoriteTracks: [],
   fetchFavoriteTracks: async () => {
@@ -297,9 +332,28 @@ export const useStore = create<PlayerStore>((set, get) => ({
     await api.libraryRemoveFolder(path);
     await get().fetchFolders();
   },
-  fetchArtists: async (limit) => {
-    const a = await api.libraryArtists(limit);
-    set({ artists: a });
+  fetchArtists: async (limit, force = false) => {
+    const key = JSON.stringify(limit ?? null);
+    const state = get();
+    if (!force && loadedArtistsKey === key && state.artists === loadedArtistsRef) {
+      return;
+    }
+    if (!force && artistsRequest?.key === key) {
+      await artistsRequest.promise;
+      return;
+    }
+    const promise = api.libraryArtists(limit).then((a) => {
+      loadedArtistsKey = key;
+      loadedArtistsRef = a;
+      set({ artists: a });
+    });
+    const request = { key, promise };
+    artistsRequest = request;
+    try {
+      await promise;
+    } finally {
+      if (artistsRequest === request) artistsRequest = null;
+    }
   },
   fetchAlbums: async (artist, limit, excludeSingles, random) => {
     const al = await api.libraryAlbums(
@@ -314,7 +368,7 @@ export const useStore = create<PlayerStore>((set, get) => ({
     const key = excludeSingles ? "no-singles" : "all";
     const state = get();
     if (!force && state.libraryAlbumsKey === key) return;
-    if (libraryAlbumsRequest?.key === key) {
+    if (!force && libraryAlbumsRequest?.key === key) {
       await libraryAlbumsRequest.promise;
       return;
     }
@@ -329,12 +383,14 @@ export const useStore = create<PlayerStore>((set, get) => ({
     libraryAlbumsRequest = request;
     try {
       const albums = await promise;
-      set({ libraryAlbums: albums, libraryAlbumsKey: key });
+      if (libraryAlbumsRequest === request) {
+        set({ libraryAlbums: albums, libraryAlbumsKey: key });
+      }
     } finally {
       if (libraryAlbumsRequest === request) {
         libraryAlbumsRequest = null;
+        set({ libraryAlbumsLoading: false });
       }
-      set({ libraryAlbumsLoading: false });
     }
   },
   fetchAlbumTracks: async (album, artist) => {

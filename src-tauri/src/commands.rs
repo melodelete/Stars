@@ -162,6 +162,14 @@ pub fn library_track(state: State<'_, AppState>, path: String) -> Result<Option<
 }
 
 #[tauri::command]
+pub fn library_art_cache_pending(state: State<'_, AppState>) -> Result<bool, String> {
+    state
+        .db
+        .art_cache_migration_pending()
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 pub fn library_artists(state: State<'_, AppState>) -> Result<Vec<crate::library::Artist>, String> {
     state.db.artists().map_err(|e| e.to_string())
 }

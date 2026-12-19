@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { useNavigate } from "react-router-dom";
+import { useAnimatedAppNavigate } from "../../hooks/useAnimatedAppNavigate";
 import { ScopeCanvas } from "./ScopeCanvas";
 import {
   stashedScopes,
@@ -162,7 +162,7 @@ async function recallPopout(scope: ScopeKind) {
 }
 
 export function AnalyzerRack() {
-  const navigate = useNavigate();
+  const navigate = useAnimatedAppNavigate();
   const state = useVisualizerStore();
   const {
     editing,

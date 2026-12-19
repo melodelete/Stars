@@ -15,7 +15,7 @@ export default defineConfig(({ command }) => ({
   },
 
   // Tauri expects relative paths for assets in production
-  base: command === 'build' ? './' : '/',
+  base: command === "build" ? "./" : "/",
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
@@ -25,7 +25,7 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 1420,
     strictPort: true,
-    host: host || '127.0.0.1',
+    host: host || "127.0.0.1",
     hmr: host
       ? {
           protocol: "ws",
@@ -34,7 +34,7 @@ export default defineConfig(({ command }) => ({
         }
       : {
           protocol: "ws",
-          host: '127.0.0.1',
+          host: "127.0.0.1",
           port: 1421,
         },
     watch: {

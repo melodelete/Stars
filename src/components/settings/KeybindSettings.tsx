@@ -130,8 +130,8 @@ export function KeybindSettings() {
         <div>
           <h2 className="settings-section-title">Keybinds</h2>
           <p className="settings-section-description">
-            Customize keyboard and mouse shortcuts. Click a binding to capture
-            a new key; press Esc to cancel.
+            Customize keyboard and mouse shortcuts. Click a binding to capture a
+            new key; press Esc to cancel.
           </p>
         </div>
         <button

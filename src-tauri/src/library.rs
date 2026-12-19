@@ -23,8 +23,9 @@ use crate::tags::{TagMetadataEdit, TrackMeta, read_tags, write_tags};
 
 const EXTENSIONS: &[&str] = &["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav"];
 const TRACK_METADATA_VERSION: i64 = 3;
-const ART_CACHE_MAX_EDGE: u32 = 512;
-pub(crate) const ART_CACHE_VERSION: &str = "512";
+const ART_CACHE_MAX_EDGE: u32 = 320;
+pub(crate) const ART_CACHE_VERSION: &str = "320";
+const ART_CACHE_MIGRATED_KEY: &str = "art_cache_migrated_version";
 const LISTENING_GENERATION_KEY: &str = "listening_history_generation_v1";
 const LISTENING_STARTED_AT_KEY: &str = "listening_history_started_at_v1";
 const RECENT_PLAY_MIN_SECONDS: f64 = 15.0;
@@ -184,6 +185,8 @@ pub struct TrackMetadataUpdate {
 pub struct Artist {
     pub name: String,
     pub track_count: i64,
+    /// Representative cached artwork for the artist's cards.
+    pub art_path: Option<String>,
     /// True when this row is the full credit for a collaboration such as
     /// `Main; Guest`. Main artists are always listed separately.
     pub collaboration: bool,
@@ -198,6 +201,7 @@ pub struct Album {
     /// so callers must filter by this artist as well. `None` means the album
     /// was grouped as a compilation and only the title identifies it.
     pub album_artist: Option<String>,
+    pub year: Option<String>,
     pub track_count: i64,
     pub art_path: Option<String>,
     pub track_path: Option<String>,
@@ -921,15 +925,16 @@ impl LibraryDb {
                                THEN TRIM(substr(artist, 1, instr(artist, ';') - 1))
                            ELSE artist
                        END AS name,
-                       0 AS collaboration
+                       0 AS collaboration,
+                       art_path
                 FROM tracks
                 WHERE artist IS NOT NULL AND artist != ''
                 UNION ALL
-                SELECT artist AS name, 1 AS collaboration
+                SELECT artist AS name, 1 AS collaboration, art_path
                 FROM tracks
                 WHERE artist IS NOT NULL AND artist != '' AND instr(artist, ';') > 0
             )
-            SELECT name, COUNT(*) AS c, collaboration
+            SELECT name, COUNT(*) AS c, MAX(NULLIF(art_path, '')) AS art_path, collaboration
             FROM credits
             GROUP BY name, collaboration
             ORDER BY name COLLATE NOCASE",
@@ -939,7 +944,8 @@ impl LibraryDb {
                 Ok(Artist {
                     name: r.get(0)?,
                     track_count: r.get(1)?,
-                    collaboration: r.get::<_, i64>(2)? != 0,
+                    art_path: r.get(2)?,
+                    collaboration: r.get::<_, i64>(3)? != 0,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -1144,6 +1150,7 @@ impl LibraryDb {
                        t.artist,
                        t.art_path,
                        t.path,
+                       t.year,
                        t.track_total,
                        CASE
                            WHEN m.album_artist_count > 0
@@ -1163,6 +1170,7 @@ impl LibraryDb {
                            ELSE MAX(NULLIF(artist, ''))
                        END AS artist,
                        NULLIF(group_artist, '') AS album_artist,
+                       MAX(NULLIF(year, '')) AS year,
                        COUNT(*) AS track_count,
                        MAX(art_path) AS art_path,
                        MIN(CASE WHEN art_path IS NOT NULL AND art_path != ''
@@ -1173,7 +1181,7 @@ impl LibraryDb {
                 FROM keyed
                 GROUP BY album, group_artist
             )
-            SELECT id, album, artist, album_artist, track_count, art_path,
+            SELECT id, album, artist, album_artist, year, track_count, art_path,
                    COALESCE(art_track_path, fallback_track_path) AS track_path
             FROM album_groups
             {single_filter}
@@ -1193,9 +1201,10 @@ impl LibraryDb {
                     title: r.get(1)?,
                     artist: r.get::<_, Option<String>>(2)?,
                     album_artist: r.get::<_, Option<String>>(3)?,
-                    track_count: r.get(4)?,
-                    art_path: r.get(5)?,
-                    track_path: r.get(6)?,
+                    year: r.get::<_, Option<String>>(4)?,
+                    track_count: r.get(5)?,
+                    art_path: r.get(6)?,
+                    track_path: r.get(7)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -3055,14 +3064,18 @@ pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Resul
     fs::create_dir_all(&art_dir)?;
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
-    let mut h = DefaultHasher::new();
-    path_str.hash(&mut h);
-    let hash = h.finish();
-
+    let _ = path_str;
     let (payload, ext) = match resized_art_bytes(data) {
         Some((payload, ext)) => (payload, ext),
         None => (data.to_vec(), original_art_extension(mime)),
     };
+    // Cache by image content rather than track path. Tracks from the same
+    // album commonly carry byte-identical cover art, so one thumbnail file
+    // and one decoded WebView image can serve every track and grid card.
+    let mut h = DefaultHasher::new();
+    payload.hash(&mut h);
+    ART_CACHE_VERSION.hash(&mut h);
+    let hash = h.finish();
     let out = art_dir.join(format!("{hash}-{ART_CACHE_VERSION}.{ext}"));
     if !out.exists() {
         fs::write(&out, payload)?;
@@ -3070,7 +3083,89 @@ pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Resul
     Ok(Some(out.to_string_lossy().to_string()))
 }
 
+fn migration_art_mime(path: &std::path::Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("bmp") => "image/bmp",
+        Some("tif" | "tiff") => "image/tiff",
+        _ => "image/jpeg",
+    }
+}
+
 impl LibraryDb {
+    /// Rewrites older cached artwork paths to the current content-addressed
+    /// thumbnail size. Runs off the UI thread once at startup; returns how many
+    /// track rows were repointed.
+    /// True while any track still points at a thumbnail outside the current
+    /// artwork cache version.
+    pub fn art_cache_migration_pending(&self) -> anyhow::Result<bool> {
+        let version = ART_CACHE_VERSION.parse::<i64>()?;
+        let conn = self.conn.lock().unwrap();
+        Ok(meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? < version)
+    }
+
+    pub fn migrate_art_cache(&self) -> anyhow::Result<usize> {
+        let version = ART_CACHE_VERSION.parse::<i64>()?;
+        let version_pattern = format!("%-{}.%", ART_CACHE_VERSION);
+        let rows: Vec<(String, String)> = {
+            let conn = self.conn.lock().unwrap();
+            if meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? >= version {
+                return Ok(0);
+            }
+            let mut stmt = conn.prepare(
+                "SELECT path, art_path FROM tracks
+                 WHERE art_path IS NOT NULL AND art_path != ''
+                   AND art_path NOT LIKE ?1",
+            )?;
+            let mapped = stmt.query_map(params![version_pattern], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            mapped.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let mut updates: Vec<(String, String)> = Vec::new();
+        for (track_path, old_art_path) in rows {
+            if is_remote_track_path(&track_path) {
+                continue;
+            }
+            let old_path = std::path::Path::new(&old_art_path);
+            let upgraded = fs::read(old_path)
+                .ok()
+                .and_then(|bytes| {
+                    write_art_cache(&track_path, migration_art_mime(old_path), &bytes)
+                        .ok()
+                        .flatten()
+                })
+                .or_else(|| {
+                    self.refresh_art_cache(&track_path)
+                        .ok()
+                        .flatten()
+                });
+            if let Some(new_path) = upgraded {
+                if new_path != old_art_path {
+                    updates.push((track_path, new_path));
+                }
+            }
+        }
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+        if !updates.is_empty() {
+            let mut stmt = tx.prepare("UPDATE tracks SET art_path = ?1 WHERE path = ?2")?;
+            for (track_path, new_path) in &updates {
+                stmt.execute(params![new_path, track_path])?;
+            }
+        }
+        set_meta_i64(&tx, ART_CACHE_MIGRATED_KEY, version)?;
+        tx.commit()?;
+        Ok(updates.len())
+    }
+
     pub fn media_servers(&self) -> anyhow::Result<Vec<MediaServerInfo>> {
         let conn = self.conn.lock().unwrap();
         let mut statement = conn.prepare(
@@ -4300,6 +4395,110 @@ mod tests {
         assert_eq!(albums[0].title, "Song on the Beach");
         assert_eq!(db.artist_tracks("Arcade Fire")?.len(), 1);
         assert_eq!(db.artist_tracks("Owen Pallett")?.len(), 0);
+
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn art_cache_migration_dedupes_identical_covers() -> anyhow::Result<()> {
+        let unique = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)?
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "stars-art-migration-test-{}-{unique}.sqlite",
+            std::process::id()
+        ));
+        let old_art = std::env::temp_dir().join(format!(
+            "stars-art-migration-old-{}-{unique}.jpg",
+            std::process::id()
+        ));
+        let cover = image::RgbImage::from_fn(600, 600, |x, y| {
+            image::Rgb([(x % 255) as u8, (y % 255) as u8, 140])
+        });
+        let mut encoded = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(cover)
+            .write_to(&mut encoded, image::ImageFormat::Jpeg)?;
+        fs::write(&old_art, encoded.into_inner())?;
+
+        let db = LibraryDb::open(&path)?;
+        {
+            let conn = db.conn.lock().unwrap();
+            conn.execute_batch(&format!(
+                "INSERT INTO tracks (path, title, artist, album, art_path) VALUES
+                    ('/music/one.flac', 'One', 'Artist', 'Album', '{}'),
+                    ('/music/two.flac', 'Two', 'Artist', 'Album', '{}');",
+                old_art.to_string_lossy(),
+                old_art.to_string_lossy(),
+            ))?;
+        }
+
+        assert!(db.art_cache_migration_pending()?);
+        assert_eq!(db.migrate_art_cache()?, 2);
+        assert!(!db.art_cache_migration_pending()?);
+        assert_eq!(db.migrate_art_cache()?, 0);
+        let art_paths: Vec<String> = {
+            let conn = db.conn.lock().unwrap();
+            let mut stmt = conn.prepare("SELECT art_path FROM tracks ORDER BY path")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        assert_eq!(art_paths.len(), 2);
+        assert_eq!(art_paths[0], art_paths[1]);
+        assert!(art_paths[0].contains("-320.jpg"));
+        assert!(std::path::Path::new(&art_paths[0]).is_file());
+
+        let _ = fs::remove_file(&art_paths[0]);
+        let _ = fs::remove_file(&old_art);
+        drop(db);
+        for suffix in ["", "-wal", "-shm"] {
+            let mut file = path.as_os_str().to_os_string();
+            file.push(suffix);
+            let _ = fs::remove_file(file);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn artists_expose_representative_cached_artwork() -> anyhow::Result<()> {
+        let unique = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "stars-artist-art-test-{}-{unique}.sqlite",
+            std::process::id()
+        ));
+        let db = LibraryDb::open(&path)?;
+        {
+            let conn = db.conn.lock().unwrap();
+            conn.execute_batch(
+                "INSERT INTO tracks (path, title, artist, album, art_path) VALUES
+                    ('/music/a.flac', 'A', 'Solo Artist', 'Album A', '/cache/solo-320.jpg'),
+                    ('/music/b.flac', 'B', 'Main; Guest', 'Album B', '/cache/main-320.jpg'),
+                    ('/music/c.flac', 'C', 'Main; Guest', 'Album B', NULL),
+                    ('/music/d.flac', 'D', 'No Art', 'Album C', NULL);",
+            )?;
+        }
+
+        let artists = db.artists()?;
+        let art_for = |name: &str| {
+            artists
+                .iter()
+                .find(|artist| artist.name == name)
+                .and_then(|artist| artist.art_path.clone())
+        };
+        assert_eq!(art_for("Solo Artist").as_deref(), Some("/cache/solo-320.jpg"));
+        assert_eq!(art_for("Main").as_deref(), Some("/cache/main-320.jpg"));
+        assert_eq!(
+            art_for("Main; Guest").as_deref(),
+            Some("/cache/main-320.jpg")
+        );
+        assert_eq!(art_for("No Art"), None);
 
         drop(db);
         for suffix in ["", "-wal", "-shm"] {

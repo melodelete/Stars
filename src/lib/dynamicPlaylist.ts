@@ -1,15 +1,8 @@
 export type DynamicTextField =
-  | "title"
-  | "artist"
-  | "album_artist"
-  | "album"
-  | "genre";
+  "title" | "artist" | "album_artist" | "album" | "genre";
 
 export type DynamicNumericField =
-  | "year"
-  | "duration_seconds"
-  | "play_count"
-  | "rating";
+  "year" | "duration_seconds" | "play_count" | "rating";
 
 export type DynamicExactField = "favorite" | "rated";
 

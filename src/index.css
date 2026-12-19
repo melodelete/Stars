@@ -40,9 +40,13 @@
     --media-card-hover-bg: var(--surface-hover);
     --media-artwork-radius: 6px;
     --home-floating-surface: rgba(var(--tint), 0.05);
-    --motion-structural-enter: 220ms;
-    --motion-structural-exit: 180ms;
-    --motion-structural-ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --motion-app-view-enter: 205ms;
+    --motion-app-view-exit: 140ms;
+    --motion-app-view-distance: 18px;
+    --motion-structural-enter: 190ms;
+    --motion-structural-exit: 140ms;
+    --motion-structural-distance: 14px;
+    --motion-structural-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   * {
@@ -802,7 +806,7 @@
   }
   .category-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 8px;
     padding: 13px;
   }
@@ -824,6 +828,54 @@
   .category-card:hover {
     border-color: rgba(36, 186, 240, 0.35);
     background: #0f1418;
+  }
+  .category-card.has-art {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .category-card.is-year.has-art {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+  .category-card span {
+    font-size: 11px;
+  }
+  .category-card.is-year.has-art .category-copy > span {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .category-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .category-art {
+    display: grid;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 42px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: #11161a;
+  }
+  .category-art.is-mosaic {
+    width: 58px;
+    height: 42px;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 1fr;
+    gap: 1px;
+  }
+  .category-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: cover;
   }
   .category-card span {
     font-size: 11px;
@@ -8123,8 +8175,16 @@
   border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.08));
   border-radius: 14px;
   background:
-    radial-gradient(circle at 16% 12%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 22%),
-    radial-gradient(circle at 84% 12%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 20%),
+    radial-gradient(
+      circle at 16% 12%,
+      color-mix(in srgb, var(--accent) 5%, transparent),
+      transparent 22%
+    ),
+    radial-gradient(
+      circle at 84% 12%,
+      color-mix(in srgb, var(--accent) 4%, transparent),
+      transparent 20%
+    ),
     var(--bg);
 }
 
@@ -8173,7 +8233,9 @@
 .graph-edge {
   stroke: color-mix(in srgb, var(--text) 24%, transparent);
   stroke-linecap: round;
-  transition: stroke 0.15s ease, opacity 0.15s ease;
+  transition:
+    stroke 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .graph-scene .graph-edge {
@@ -8226,7 +8288,9 @@
   fill: color-mix(in srgb, var(--surface-hover) 88%, var(--bg));
   stroke: color-mix(in srgb, var(--text) 24%, transparent);
   stroke-width: 1.1;
-  transition: fill 0.15s ease, stroke 0.15s ease;
+  transition:
+    fill 0.15s ease,
+    stroke 0.15s ease;
 }
 
 .graph-node:hover .graph-node-core,
@@ -8438,7 +8502,11 @@
   backdrop-filter: blur(14px);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .graph-icon-btn:hover {
@@ -11742,7 +11810,8 @@ button.dock-art-wrapper {
 /* Library motion system */
 .library-motion-surface {
   min-height: 100%;
-  animation: librarySurfaceForward 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: librarySurfaceForward 190ms cubic-bezier(0.22, 1, 0.36, 1)
+    backwards;
 }
 
 .library-motion-surface.is-backward {
@@ -11793,7 +11862,8 @@ button.dock-art-wrapper {
 }
 
 .library-fallback-motion .library-detail-header {
-  animation: libraryDetailHeaderIn 190ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: libraryDetailHeaderIn 190ms cubic-bezier(0.22, 1, 0.36, 1)
+    backwards;
 }
 
 .library-fallback-motion .library-detail-artwork {
@@ -11979,7 +12049,8 @@ html.library-context-forward::view-transition-old(library-context-surface) {
 }
 
 html.library-context-forward::view-transition-new(library-context-surface) {
-  animation: libraryContextForwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: libraryContextForwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1)
+    both;
 }
 
 html.library-context-backward::view-transition-old(library-context-surface) {
@@ -11987,7 +12058,8 @@ html.library-context-backward::view-transition-old(library-context-surface) {
 }
 
 html.library-context-backward::view-transition-new(library-context-surface) {
-  animation: libraryContextBackwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: libraryContextBackwardEnter 190ms cubic-bezier(0.22, 1, 0.36, 1)
+    both;
 }
 
 @keyframes libraryContextForwardExit {
@@ -12022,13 +12094,25 @@ html.library-context-backward::view-transition-new(library-context-surface) {
   min-height: 100%;
 }
 
+.library-panel {
+  min-width: 0;
+}
+
+.library-panel[hidden] {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.library-tab-transition::view-transition-old(library-tab-content),
   html.library-tab-transition::view-transition-new(library-tab-content),
   html.library-tab-transition-forward::view-transition-old(library-tab-content),
   html.library-tab-transition-forward::view-transition-new(library-tab-content),
-  html.library-tab-transition-backward::view-transition-old(library-tab-content),
-  html.library-tab-transition-backward::view-transition-new(library-tab-content),
+  html.library-tab-transition-backward::view-transition-old(
+      library-tab-content
+    ),
+  html.library-tab-transition-backward::view-transition-new(
+      library-tab-content
+    ),
   html.library-context-forward::view-transition-old(library-context-surface),
   html.library-context-forward::view-transition-new(library-context-surface),
   html.library-context-backward::view-transition-old(library-context-surface),
@@ -12049,13 +12133,12 @@ html.library-context-backward::view-transition-new(library-context-surface) {
 
 .album-skeleton-art,
 .album-skeleton-line {
-  background:
-    linear-gradient(
-      100deg,
-      rgba(255, 255, 255, 0.035) 20%,
-      rgba(255, 255, 255, 0.085) 38%,
-      rgba(255, 255, 255, 0.035) 56%
-    );
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.035) 20%,
+    rgba(255, 255, 255, 0.085) 38%,
+    rgba(255, 255, 255, 0.035) 56%
+  );
   background-size: 220% 100%;
   animation: albumSkeletonShimmer 1.35s ease-in-out infinite;
 }
@@ -12457,4 +12540,321 @@ html[data-platform="linux"] *::before,
 html[data-platform="linux"] *::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+
+/* Compact filter pills and segmented sorting controls */
+.library-filter-toggle,
+.library-sort-segmented {
+  flex: 0 0 auto;
+  border: 1px solid #2b2e32;
+  border-radius: 9px;
+  background: #090a0c;
+}
+
+.library-filter-toggle {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  color: #8e9296;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.library-filter-toggle:hover:not(:disabled) {
+  color: #d4d8dc;
+  border-color: #3c434a;
+  background: #111518;
+}
+
+.library-filter-toggle.active {
+  color: #62c8f1;
+  border-color: rgba(36, 186, 240, 0.58);
+  background: rgba(36, 186, 240, 0.12);
+}
+
+.library-filter-toggle:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.library-sort-segmented {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
+
+.library-segment-btn {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 13px;
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #8e9296;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.library-segment-btn:hover:not(:disabled) {
+  color: #d4d8dc;
+}
+
+.library-segment-btn.active {
+  color: #62c8f1;
+  border-color: rgba(36, 186, 240, 0.62);
+  background: rgba(36, 186, 240, 0.12);
+}
+
+.library-segment-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.library-sort-arrow {
+  margin-left: -1px;
+  font-size: 13px;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.library-source-filter {
+  height: 34px;
+  padding: 0 11px;
+  border-color: #2b2e32;
+  border-radius: 9px;
+  background: #090a0c;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.library-source-filter select {
+  max-width: 120px;
+  color: #cbd0d5;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ─── App navigation + playlist context View Transitions ─── */
+.app-view-transition-surface {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-view-transition-surface > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+html.app-view-transition-active .app-view-transition-surface {
+  view-transition-name: app-main-view;
+}
+
+html.app-view-transition-active .player-dock,
+html.playlist-context-forward .player-dock,
+html.playlist-context-backward .player-dock {
+  view-transition-name: app-view-transport;
+}
+
+::view-transition-group(app-main-view) {
+  animation-duration: var(--motion-app-view-enter);
+  animation-timing-function: var(--motion-structural-ease);
+}
+
+::view-transition-group(app-view-transport) {
+  z-index: 1;
+  animation: none;
+}
+
+::view-transition-old(app-view-transport) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(app-view-transport) {
+  animation: none;
+}
+
+html.app-view-transition-active::view-transition-old(app-main-view) {
+  animation: astraSurfaceFadeOut var(--motion-app-view-exit) ease-out both;
+  mix-blend-mode: normal;
+}
+
+html.app-view-transition-active::view-transition-new(app-main-view) {
+  animation: astraSurfaceFadeIn var(--motion-app-view-enter)
+    var(--motion-structural-ease) both;
+  mix-blend-mode: normal;
+}
+
+html.app-view-transition-down::view-transition-old(app-main-view) {
+  animation: astraAppViewDownExit var(--motion-app-view-exit) ease-in both;
+}
+
+html.app-view-transition-down::view-transition-new(app-main-view) {
+  animation: astraAppViewDownEnter var(--motion-app-view-enter)
+    var(--motion-structural-ease) both;
+}
+
+html.app-view-transition-up::view-transition-old(app-main-view) {
+  animation: astraAppViewUpExit var(--motion-app-view-exit) ease-in both;
+}
+
+html.app-view-transition-up::view-transition-new(app-main-view) {
+  animation: astraAppViewUpEnter var(--motion-app-view-enter)
+    var(--motion-structural-ease) both;
+}
+
+@keyframes astraSurfaceFadeOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-app-view-distance) * 0.55), 0)
+      scale(0.996);
+  }
+}
+
+@keyframes astraSurfaceFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-app-view-distance) * -0.55), 0)
+      scale(0.996);
+  }
+}
+
+@keyframes astraAppViewDownExit {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-app-view-distance) * -0.55), 0)
+      scale(0.996);
+  }
+}
+
+@keyframes astraAppViewDownEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--motion-app-view-distance), 0) scale(0.992);
+  }
+}
+
+@keyframes astraAppViewUpExit {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-app-view-distance) * 0.55), 0)
+      scale(0.996);
+  }
+}
+
+@keyframes astraAppViewUpEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-app-view-distance) * -1), 0)
+      scale(0.992);
+  }
+}
+
+/* Playlist browser ↔ detail transitions reuse Library context motion. */
+html.playlist-context-forward .playlist-page,
+html.playlist-context-backward .playlist-page {
+  view-transition-name: playlist-context-surface;
+}
+
+::view-transition-group(playlist-context-surface) {
+  animation-duration: var(--motion-structural-enter);
+  animation-timing-function: var(--motion-structural-ease);
+}
+
+::view-transition-old(playlist-context-surface),
+::view-transition-new(playlist-context-surface) {
+  mix-blend-mode: normal;
+}
+
+html.playlist-context-forward::view-transition-old(playlist-context-surface) {
+  animation: libraryContextForwardExit var(--motion-structural-exit) ease-in
+    both;
+}
+
+html.playlist-context-forward::view-transition-new(playlist-context-surface) {
+  animation: libraryContextForwardEnter var(--motion-structural-enter)
+    var(--motion-structural-ease) both;
+}
+
+html.playlist-context-backward::view-transition-old(playlist-context-surface) {
+  animation: libraryContextBackwardExit var(--motion-structural-exit) ease-in
+    both;
+}
+
+html.playlist-context-backward::view-transition-new(playlist-context-surface) {
+  animation: libraryContextBackwardEnter var(--motion-structural-enter)
+    var(--motion-structural-ease) both;
+}
+
+/* Modal presence transitions (open + close). */
+.modal-overlay[data-presence] {
+  animation: none;
+  opacity: 1;
+  transition: opacity var(--motion-structural-enter) ease;
+}
+
+.modal-overlay[data-presence] > .modal-content {
+  animation: none;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity var(--motion-structural-enter) ease,
+    transform var(--motion-structural-enter) var(--motion-structural-ease);
+}
+
+.modal-overlay[data-presence="entering"],
+.modal-overlay[data-presence="exiting"] {
+  opacity: 0;
+}
+
+.modal-overlay[data-presence="entering"] > .modal-content,
+.modal-overlay[data-presence="exiting"] > .modal-content {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.965);
+}
+
+.modal-overlay[data-presence="exiting"] {
+  pointer-events: none;
+  transition-duration: var(--motion-structural-exit);
+}
+
+.modal-overlay[data-presence="exiting"] > .modal-content {
+  transition-duration: var(--motion-structural-exit);
 }

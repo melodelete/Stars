@@ -215,11 +215,7 @@ export const useInputBindingStore = create<InputBindingStore>((set) => ({
           overrides,
         );
         conflictSlots[conflict.slotIndex] = null;
-        overrides = updateOverride(
-          overrides,
-          conflict.actionId,
-          conflictSlots,
-        );
+        overrides = updateOverride(overrides, conflict.actionId, conflictSlots);
       });
       persistOverrides(overrides);
       return { overrides };

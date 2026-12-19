@@ -57,6 +57,7 @@ export type Album = {
   title: string;
   artist: string | null;
   album_artist: string | null;
+  year: string | null;
   track_count: number;
   art_path: string | null;
   track_path: string | null;
@@ -64,6 +65,7 @@ export type Album = {
 export type Artist = {
   name: string;
   track_count: number;
+  art_path: string | null;
   collaboration: boolean;
 };
 export type LibraryCounts = {
@@ -208,6 +210,8 @@ export const libraryRemoveFolder = (path: string) =>
   invoke<void>("library_remove_folder", { path });
 export const libraryFolders = () => invoke<string[]>("library_folders", {});
 export const libraryScan = () => invoke<ScanProgress>("library_scan", {});
+export const libraryArtCachePending = () =>
+  invoke<boolean>("library_art_cache_pending");
 export const libraryStartFlacIntegrity = () =>
   invoke<void>("library_start_flac_integrity", {});
 export const libraryRemoveMissing = () =>
@@ -283,8 +287,7 @@ export type TrackMetadataUpdate = {
 export const libraryUpdateTrackMetadata = (
   path: string,
   update: TrackMetadataUpdate,
-) =>
-  invoke<Track>("library_update_track_metadata", { path, update });
+) => invoke<Track>("library_update_track_metadata", { path, update });
 
 export const libraryTrackPlaylistIds = (trackId: number) =>
   invoke<number[]>("library_track_playlist_ids", { trackId });
@@ -460,6 +463,10 @@ export const onScanProgress = async (
   cb: (progress: ScanProgress) => void,
 ): Promise<Listener> =>
   listen<ScanProgress>("library:scan-progress", (event) => cb(event.payload));
+export const onArtCacheMigrated = async (
+  cb: (count: number) => void,
+): Promise<() => void> =>
+  listen<number>("library:art-cache-migrated", (event) => cb(event.payload));
 export const onFlacIntegrityProgress = async (
   cb: (progress: FlacIntegrityProgress) => void,
 ): Promise<Listener> =>

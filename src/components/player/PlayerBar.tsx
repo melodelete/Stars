@@ -7,7 +7,6 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
   Heart,
@@ -25,6 +24,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useAudioControls } from "@/hooks/useAudioEvents";
+import { useAnimatedAppNavigate } from "@/hooks/useAnimatedAppNavigate";
 import { libraryTrack } from "@/lib/api";
 import { useAudioStore } from "@/stores/useAudioStore";
 import { useFullscreenStore } from "@/stores/useFullscreenStore";
@@ -49,7 +49,7 @@ export function PlayerBar() {
   const shuffle = useAudioStore((store) => store.shuffle);
   const repeat = useAudioStore((store) => store.repeat);
   const nowPlayingSubtitle = useAudioStore((store) => store.nowPlayingSubtitle);
-  const navigate = useNavigate();
+  const navigate = useAnimatedAppNavigate();
   const openFullscreen = useFullscreenStore((store) => store.setOpen);
   const devices = useAudioStore((store) => store.devices);
   const selectedDeviceId = useAudioStore((store) => store.selectedDeviceId);
@@ -271,9 +271,7 @@ export function PlayerBar() {
     resolvedArtist || (trackPath ? "Unknown artist" : "No track selected");
   const canOpenArtist = Boolean(trackPath && resolvedArtist);
   const canOpenAlbum = Boolean(
-    trackPath &&
-      nowPlayingSubtitle === "album" &&
-      resolvedAlbum,
+    trackPath && nowPlayingSubtitle === "album" && resolvedAlbum,
   );
   const displayTitle =
     track?.title?.trim() ||
@@ -296,7 +294,8 @@ export function PlayerBar() {
 
   const openAlbumPage = useCallback(() => {
     if (!resolvedAlbum) return;
-    const albumArtist = libraryMeta?.albumArtist?.trim() || resolvedArtist || undefined;
+    const albumArtist =
+      libraryMeta?.albumArtist?.trim() || resolvedArtist || undefined;
     void useStore
       .getState()
       .fetchAlbumTracks(resolvedAlbum, albumArtist)

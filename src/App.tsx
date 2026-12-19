@@ -55,6 +55,7 @@ import { usePhoneRemoteStore } from "./stores/phoneRemoteStore";
 import { usePhoneRemoteCommands } from "./hooks/usePhoneRemoteCommands";
 import { useMediaSession } from "./hooks/useMediaSession";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useAnimatedAppNavigate } from "./hooks/useAnimatedAppNavigate";
 import { useListeningHistory } from "./hooks/useListeningHistory";
 import { useVisualizerFrames } from "./hooks/useVisualizerFrames";
 import { useMiniPlayerHost } from "./hooks/useMiniPlayerHost";
@@ -86,6 +87,7 @@ async function runWindowCommand(
 
 function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
   const location = useLocation();
+  const animatedNavigate = useAnimatedAppNavigate();
   const playlists = useStore((state) => state.playlists);
   const artCache = useStore((state) => state.artCache);
   const preloadTrackArt = useStore((state) => state.preloadTrackArt);
@@ -155,6 +157,17 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
                   console.error("Could not refresh playlist tracks", error),
                 );
               }
+              if (location.pathname !== "/playlists") {
+                event.preventDefault();
+                const target = `/playlists?playlist=${link.id}`;
+                void loadPlaylistTracks(link.id)
+                  .catch((error: unknown) =>
+                    console.error("Could not open playlist", error),
+                  )
+                  .finally(() => {
+                    animatedNavigate(target, { state: { fromSidebar: true } });
+                  });
+              }
             }}
             className={() =>
               `sidebar-link sidebar-playlist-link${active ? " active" : ""}${disabled ? " disabled" : ""}`
@@ -196,6 +209,7 @@ export default function App() {
 }
 
 function MainApp() {
+  const animatedNavigate = useAnimatedAppNavigate();
   const setScanProgress = useStore((s) => s.setScanProgress);
   const setFlacIntegrityProgress = useIntegrityStore((s) => s.setProgress);
   const setFlacIntegrityReport = useIntegrityStore((s) => s.setReport);
@@ -389,7 +403,23 @@ function MainApp() {
             <i />
             <i />
           </div>
-          <Link to="/" className="titlebar-brand">
+          <Link
+            to="/"
+            className="titlebar-brand"
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) {
+                return;
+              }
+              event.preventDefault();
+              animatedNavigate("/");
+            }}
+          >
             <span className="titlebar-logo" aria-hidden="true" /> Stars
             <span className="titlebar-version"> v0.1.0-beta</span>
           </Link>
@@ -476,7 +506,23 @@ function MainApp() {
                   }
                   aria-label={item.label}
                   aria-disabled={isScanning}
-                  onClick={isScanning ? (e) => e.preventDefault() : undefined}
+                  onClick={(event) => {
+                    if (isScanning) {
+                      event.preventDefault();
+                      return;
+                    }
+                    if (
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    animatedNavigate(item.id === "home" ? "/" : `/${item.id}`);
+                  }}
                 >
                   {item.icon}
                 </NavLink>
@@ -490,7 +536,23 @@ function MainApp() {
                 title={isScanning ? "Library scanning in progress" : "Settings"}
                 aria-label="Settings"
                 aria-disabled={isScanning}
-                onClick={isScanning ? (e) => e.preventDefault() : undefined}
+                onClick={(event) => {
+                  if (isScanning) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  animatedNavigate("/settings");
+                }}
               >
                 <SettingsIconComponent size={17} />
               </NavLink>
@@ -504,7 +566,7 @@ function MainApp() {
                   <AnalyzerRack />
                 </div>
               )}
-              <div className="route-content">
+              <div className="route-content app-view-transition-surface">
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/library" element={<Library />} />

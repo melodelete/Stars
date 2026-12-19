@@ -17,7 +17,7 @@ use library::LibraryDb;
 use media::MediaSession;
 use network::media_server::playback::RemotePlaybackResolver;
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 fn main() {
     app_paths::migrate_legacy_dirs();
@@ -52,6 +52,19 @@ fn main() {
             app.manage(AppState::new(db, (*audio_engine.shared_state()).clone()));
             app.manage(audio_engine);
 
+            let migration_db = app.state::<AppState>().db.clone();
+            let migration_app = app.handle().clone();
+            std::thread::spawn(move || {
+                let count = match migration_db.migrate_art_cache() {
+                    Ok(count) => count,
+                    Err(error) => {
+                        eprintln!("Art cache migration failed: {error:#}");
+                        0
+                    }
+                };
+                let _ = migration_app.emit("library:art-cache-migrated", count);
+            });
+
             // Start the audio event emitter
             let engine = app.state::<AudioEngine>();
             engine.start_event_emitter(app.handle().clone());
@@ -72,6 +85,7 @@ fn main() {
             commands::library_remove_folder,
             commands::library_folders,
             commands::library_scan,
+            commands::library_art_cache_pending,
             commands::library_start_flac_integrity,
             commands::library_remove_missing,
             commands::library_tracks,

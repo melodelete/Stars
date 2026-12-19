@@ -25,6 +25,7 @@ import {
   trackSourceLabel,
   type Track,
 } from "../lib/api";
+import { artworkFileUrl } from "../lib/artwork";
 
 type TrackRowProps = {
   track: Track;
@@ -53,7 +54,8 @@ export function TrackRow({
   const createPlaylist = useStore((s) => s.createPlaylist);
   const removeTrackFromPlaylist = useStore((s) => s.removeTrackFromPlaylist);
   const preference = useStore((s) => s.trackPreferences[track.id]);
-  const artUrl = useStore((s) => s.artCache[track.path] ?? null);
+  const cachedArtUrl = useStore((s) => s.artCache[track.path] ?? null);
+  const artUrl = artworkFileUrl(track.art_path) ?? cachedArtUrl;
   const preloadTrackArt = useStore((s) => s.preloadTrackArt);
   const setTrackRating = useStore((s) => s.setTrackRating);
   const setTrackFavorite = useStore((s) => s.setTrackFavorite);
@@ -177,8 +179,7 @@ export function TrackRow({
       }
     };
     document.addEventListener("pointerdown", handlePointerDown);
-    return () =>
-      document.removeEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [playlistPopoverOpen]);
 
   useEffect(
@@ -242,9 +243,7 @@ export function TrackRow({
         return next;
       });
     } catch (error) {
-      setPlaylistError(
-        error instanceof Error ? error.message : String(error),
-      );
+      setPlaylistError(error instanceof Error ? error.message : String(error));
     } finally {
       setPlaylistBusyId(null);
     }
@@ -266,9 +265,7 @@ export function TrackRow({
       setNewPlaylistName("");
       setNewPlaylistOpen(false);
     } catch (error) {
-      setPlaylistError(
-        error instanceof Error ? error.message : String(error),
-      );
+      setPlaylistError(error instanceof Error ? error.message : String(error));
     } finally {
       setPlaylistBusyId(null);
     }
@@ -448,9 +445,7 @@ export function TrackRow({
                   <Search size={13} />
                   <input
                     value={playlistQuery}
-                    onChange={(event) =>
-                      setPlaylistQuery(event.target.value)
-                    }
+                    onChange={(event) => setPlaylistQuery(event.target.value)}
                     placeholder="Search playlists..."
                   />
                 </label>
@@ -470,8 +465,7 @@ export function TrackRow({
                     </span>
                   ) : (
                     filteredPlaylists.map((playlist) => {
-                      const isMember =
-                        playlistMembership.has(playlist.id);
+                      const isMember = playlistMembership.has(playlist.id);
                       return (
                         <button
                           key={playlist.id}
@@ -626,10 +620,7 @@ export function TrackRow({
               <Pencil size={13} /> Edit metadata
             </button>
           )}
-          <button
-            className="track-action-menu-item"
-            onClick={queueNext}
-          >
+          <button className="track-action-menu-item" onClick={queueNext}>
             <SkipForward size={13} /> Play next
           </button>
           <button
@@ -672,23 +663,23 @@ export function TrackRow({
             playlists
               .filter((playlist) => playlist.kind !== "dynamic")
               .map((playlist) => (
-              <button
-                className="track-action-menu-item"
-                key={playlist.id}
-                onClick={async () => {
-                  try {
-                    await addTrackToPlaylist(playlist.id, track.id);
-                    setActionMessage(`Added to ${playlist.name}`);
-                  } catch (error) {
-                    setActionMessage(
-                      error instanceof Error ? error.message : String(error),
-                    );
-                  }
-                }}
-              >
-                {playlist.name}
-              </button>
-            ))
+                <button
+                  className="track-action-menu-item"
+                  key={playlist.id}
+                  onClick={async () => {
+                    try {
+                      await addTrackToPlaylist(playlist.id, track.id);
+                      setActionMessage(`Added to ${playlist.name}`);
+                    } catch (error) {
+                      setActionMessage(
+                        error instanceof Error ? error.message : String(error),
+                      );
+                    }
+                  }}
+                >
+                  {playlist.name}
+                </button>
+              ))
           ) : (
             <span className="track-actions-empty">Create a playlist first</span>
           )}
