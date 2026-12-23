@@ -48,6 +48,15 @@ pub fn run() {
                 let _ = window.set_decorations(false);
             }
 
+            // `**` intentionally skips dot-directories on Unix, so `/home/*/.cache`
+            // artwork must be explicitly allowed for the asset protocol.
+            if let Err(error) = app
+                .asset_protocol_scope()
+                .allow_directory(app_paths::cache_dir(), true)
+            {
+                eprintln!("Could not allow artwork cache in asset scope: {error}");
+            }
+
             let migration_db = app.state::<AppState>().db.clone();
             let migration_app = app.handle().clone();
             std::thread::spawn(move || {
