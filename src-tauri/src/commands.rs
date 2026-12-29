@@ -21,7 +21,7 @@ use crate::tags::{read_lrc_sidecar, read_tags};
 
 #[derive(serde::Serialize)]
 pub struct AppStats {
-    pub memory_mb: u64,
+    pub memory_bytes: u64,
     pub cpu_percent: f32,
 }
 
@@ -601,33 +601,189 @@ fn art_mime(path: &Path) -> &'static str {
 // App stats (titlebar HUD)
 // ---------------------------------------------------------------------------
 
+#[cfg(target_os = "macos")]
+mod macos_process {
+    use std::ffi::{c_int, c_void};
+
+    const RUSAGE_INFO_V4: c_int = 4;
+
+    // rusage_info_v4: phys_footprint is at byte offset 72 and the struct is
+    // 296 bytes in total.
+    #[repr(C)]
+    struct RusageInfoV4 {
+        _head: [u64; 9],
+        phys_footprint: u64,
+        _tail: [u64; 27],
+    }
+
+    unsafe extern "C" {
+        fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut c_void) -> c_int;
+        fn responsibility_get_pid_responsible_for_pid(pid: c_int) -> c_int;
+    }
+
+    pub fn responsible_pid(pid: u32) -> Option<u32> {
+        let result = unsafe { responsibility_get_pid_responsible_for_pid(pid as c_int) };
+        (result > 0).then_some(result as u32)
+    }
+
+    pub fn phys_footprint(pid: u32) -> Option<u64> {
+        let mut info = RusageInfoV4 {
+            _head: [0; 9],
+            phys_footprint: 0,
+            _tail: [0; 27],
+        };
+        let status = unsafe {
+            proc_pid_rusage(
+                pid as c_int,
+                RUSAGE_INFO_V4,
+                &mut info as *mut _ as *mut c_void,
+            )
+        };
+        (status == 0).then_some(info.phys_footprint)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn platform_memory_bytes(pid: u32) -> Option<u64> {
+    macos_process::phys_footprint(pid)
+}
+
+#[cfg(target_os = "linux")]
+fn platform_memory_bytes(pid: u32) -> Option<u64> {
+    // Proportional set size divides shared pages among users instead of
+    // counting them once per process (RSS double-counts WebView helpers).
+    let content = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")).ok()?;
+    let kb = content.lines().find_map(|line| {
+        line.strip_prefix("Pss:")?
+            .split_whitespace()
+            .next()?
+            .parse::<u64>()
+            .ok()
+    })?;
+    Some(kb * 1024)
+}
+
+#[cfg(target_os = "windows")]
+fn platform_memory_bytes(pid: u32) -> Option<u64> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX2,
+    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut counters = PROCESS_MEMORY_COUNTERS_EX2 {
+            cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32,
+            ..Default::default()
+        };
+        let result = GetProcessMemoryInfo(
+            handle,
+            &mut counters as *mut _ as *mut _,
+            std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32,
+        );
+        let _ = CloseHandle(handle);
+        result.ok()?;
+        // Private working set excludes shared pages and matches how Task
+        // Manager reports a process's memory.
+        Some(counters.PrivateWorkingSetSize as u64)
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+fn platform_memory_bytes(_pid: u32) -> Option<u64> {
+    None
+}
+
+fn app_process_ids(s: &System, root_pid: sysinfo::Pid) -> Vec<sysinfo::Pid> {
+    #[cfg(target_os = "macos")]
+    {
+        // WebKit XPC helpers (WebContent/GPU/Networking) are reparented to
+        // launchd, so parent PID cannot find them. macOS attributes them to
+        // the app through a responsible PID instead.
+        let mut owned: Vec<sysinfo::Pid> = s
+            .processes()
+            .keys()
+            .copied()
+            .filter(|pid| {
+                macos_process::responsible_pid(pid.as_u32()) == Some(root_pid.as_u32())
+            })
+            .collect();
+        if !owned.contains(&root_pid) {
+            owned.push(root_pid);
+        }
+        owned
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        use std::collections::{HashMap, HashSet, VecDeque};
+
+        let mut children: HashMap<sysinfo::Pid, Vec<sysinfo::Pid>> = HashMap::new();
+        for (pid, process) in s.processes() {
+            if let Some(parent) = process.parent() {
+                children.entry(parent).or_default().push(*pid);
+            }
+        }
+
+        let mut owned = Vec::new();
+        let mut seen = HashSet::from([root_pid]);
+        let mut queue = VecDeque::from([root_pid]);
+        while let Some(pid) = queue.pop_front() {
+            owned.push(pid);
+            if let Some(kids) = children.get(&pid) {
+                for &kid in kids {
+                    if seen.insert(kid) {
+                        queue.push_back(kid);
+                    }
+                }
+            }
+        }
+        owned
+    }
+}
+
 #[tauri::command]
 pub fn app_stats() -> Result<AppStats, String> {
     let root_pid = get_current_pid().map_err(|error| error.to_string())?;
     let mut s = sys().lock().unwrap();
 
     s.refresh_cpu_all();
+    // Refresh all processes so process trees and CPU deltas (which sysinfo
+    // only computes in the all-processes path on Linux) stay complete.
     s.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&[root_pid]),
+        ProcessesToUpdate::All,
         ProcessRefreshKind::new().with_cpu().with_memory(),
     );
 
-    let process = s
-        .process(root_pid)
-        .ok_or_else(|| "Could not find the Stars process".to_string())?;
-    // Report the Stars process itself. Summing WebView/helper processes
-    // double-counts shared memory and made the title bar wildly inaccurate.
-    let memory_mb = process.memory() / 1024 / 1024;
-    // Windows Task Manager reports CPU as a share of all logical cores. Sysinfo
-    // returns one-core percentages, so normalize to 0-100 on Windows.
+    if s.process(root_pid).is_none() {
+        return Err("Could not find the Stars process".to_string());
+    }
+
+    let pids = app_process_ids(&s, root_pid);
+    let cpu_count = s.cpus().len().max(1) as f32;
+
+    let mut memory_bytes = 0u64;
+    let mut cpu_total = 0.0f32;
+    for pid in pids {
+        let Some(process) = s.process(pid) else {
+            continue;
+        };
+        memory_bytes +=
+            platform_memory_bytes(pid.as_u32()).unwrap_or_else(|| process.memory());
+        cpu_total += process.cpu_usage();
+    }
+
+    // Sysinfo reports one-core percentages (100% per busy core). Windows
+    // Task Manager reports a share of all logical cores, so normalize there;
+    // macOS Activity Monitor and top on Linux use the per-core scale.
     #[cfg(target_os = "windows")]
-    let cpu_percent =
-        (process.cpu_usage() / s.cpus().len().max(1) as f32).clamp(0.0, 100.0);
+    let cpu_percent = (cpu_total / cpu_count).clamp(0.0, 100.0);
     #[cfg(not(target_os = "windows"))]
-    let cpu_percent = process.cpu_usage();
+    let cpu_percent = cpu_total.clamp(0.0, cpu_count * 100.0);
 
     Ok(AppStats {
-        memory_mb,
+        memory_bytes,
         cpu_percent,
     })
 }

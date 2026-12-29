@@ -591,62 +591,114 @@ function MainApp() {
   );
 }
 
+function formatMemory(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return `${(mb / 1024).toFixed(2)}GB`;
+  if (mb >= 100) return `${Math.round(mb)}MB`;
+  if (mb >= 10) return `${mb.toFixed(1)}MB`;
+  return `${mb.toFixed(0)}MB`;
+}
+
+function formatCpu(percent: number): string {
+  const value = percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent);
+  return `${value}%`;
+}
+
 function TitlebarStats() {
   const fullscreenOpen = useFullscreenStore((store) => store.open);
-  const [fps, setFps] = useState(0);
-  const [memMb, setMemMb] = useState<number | null>(null);
-  const [cpu, setCpu] = useState(0);
+  const [fps, setFps] = useState<number | null>(null);
+  const [memBytes, setMemBytes] = useState<number | null>(null);
+  const [cpu, setCpu] = useState<number | null>(null);
 
   // Live requestAnimationFrame measurement, not the monitor's refresh rate.
   useEffect(() => {
     if (fullscreenOpen) return;
-    let raf: number;
+    setFps(null);
+    let raf = 0;
     let frames = 0;
-    let last = performance.now();
-    const tick = () => {
-      frames++;
-      const now = performance.now();
-      if (now - last >= 1000) {
-        setFps(Math.round((frames * 1000) / (now - last)));
+    let windowStart: number | null = null;
+
+    const tick = (time: number) => {
+      if (windowStart === null) {
+        windowStart = time;
         frames = 0;
-        last = now;
+      } else {
+        frames += 1;
+        const elapsed = time - windowStart;
+        if (elapsed >= 1000) {
+          // A gap much longer than a second means the window was suspended,
+          // hidden, or resumed from sleep; start a fresh measurement window.
+          if (elapsed <= 2000) {
+            setFps(Math.round((frames * 1000) / elapsed));
+          }
+          windowStart = time;
+          frames = 0;
+        }
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+
+    const onVisibilityChange = () => {
+      cancelAnimationFrame(raf);
+      setFps(null);
+      frames = 0;
+      windowStart = null;
+      if (document.visibilityState === "visible") {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [fullscreenOpen]);
 
-  // Stars process memory and CPU, polled from the Rust backend.
+  // Stars and WebView helper CPU/memory, polled from the Rust backend.
   useEffect(() => {
     if (fullscreenOpen) return;
     let cancelled = false;
+    let timer = 0;
     const loop = async () => {
       if (cancelled) return;
+      const started = performance.now();
       try {
         const stats = await appStats();
-        setMemMb(stats.memory_mb);
-        setCpu(Math.round(stats.cpu_percent));
+        if (!cancelled) {
+          setMemBytes(stats.memory_bytes);
+          setCpu(stats.cpu_percent);
+        }
       } catch {
         // backend unavailable; leave previous values
       }
-      if (!cancelled) setTimeout(loop, 1000);
+      if (!cancelled) {
+        const elapsed = performance.now() - started;
+        timer = window.setTimeout(loop, Math.max(0, 1000 - elapsed));
+      }
     };
     void loop();
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [fullscreenOpen]);
 
-  if (memMb === null) return null;
+  if (memBytes === null) return null;
   return (
-    <div className="titlebar-stats" title="Stars process CPU and memory usage">
+    <div
+      className="titlebar-stats"
+      title="Stars and its WebView helper processes: CPU and memory usage"
+    >
       <span className="titlebar-stat-label">FPS</span>
-      <span className="titlebar-stat-value">{fps}</span>
+      <span className="titlebar-stat-value">{fps ?? "—"}</span>
       <span className="titlebar-stat-label">CPU</span>
-      <span className="titlebar-stat-value">{cpu}%</span>
+      <span className="titlebar-stat-value">
+        {cpu === null ? "—" : formatCpu(cpu)}
+      </span>
       <span className="titlebar-stat-label">MEM</span>
-      <span className="titlebar-stat-value">{memMb}MB</span>
+      <span className="titlebar-stat-value">{formatMemory(memBytes)}</span>
     </div>
   );
 }

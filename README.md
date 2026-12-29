@@ -1,4 +1,4 @@
-# Stars
+# Stars (WIP)
 
 A local music desktop player in Tauri.
 
@@ -114,7 +114,8 @@ package.json            # Scripts & dependencies
 
 - **Add Widgets to README**
 - **Add Performance stats to README**
-- **Optimize**
+- **App Demo**
+- **TUI**
 
 ## License
 

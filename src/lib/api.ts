@@ -196,7 +196,7 @@ export type RecentTrack = {
   last_played: string;
 };
 export type AppStats = {
-  memory_mb: number;
+  memory_bytes: number;
   cpu_percent: number;
 };
 
