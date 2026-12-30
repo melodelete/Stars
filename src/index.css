@@ -204,11 +204,15 @@
     line-height: 1;
     margin-left: 2px;
   }
+  .titlebar-stats-wrap {
+    position: relative;
+    display: flex;
+    margin-left: auto;
+  }
   .titlebar-stats {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-left: auto;
     padding: 2px 9px;
     border: 1px solid #1f2428;
     border-radius: 6px;
@@ -221,6 +225,77 @@
       monospace;
     letter-spacing: 0.05em;
     white-space: nowrap;
+  }
+  .titlebar-stats-popover {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 60;
+    min-width: 270px;
+    max-width: min(360px, calc(100vw - 24px));
+    padding-top: 6px;
+  }
+  .titlebar-stats-panel {
+    padding: 8px 10px;
+    border: 1px solid var(--theme-border, #1f2428);
+    border-radius: 7px;
+    background: var(--theme-panel, #0b0d0f);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    color: var(--text-secondary, #858b92);
+    font:
+      9px/1.45 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    letter-spacing: 0.03em;
+  }
+  .titlebar-stats-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--theme-border, #1f2428);
+    color: var(--text-muted, #737a82);
+    font-size: 8px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .titlebar-stats-panel-total {
+    color: var(--text, #dedfe1);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+  }
+  .titlebar-stats-processes {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .titlebar-stats-process {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .titlebar-stats-process-name {
+    overflow: hidden;
+    color: var(--text, #c5c9cd);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .titlebar-stats-process-pid {
+    color: var(--text-muted, #5e6267);
+    font-size: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .titlebar-stats-process-mem {
+    color: var(--text-strong, #f2f4f6);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .titlebar-stats-empty {
+    color: var(--text-muted, #737a82);
   }
   .titlebar-stat-label {
     color: #5e6267;

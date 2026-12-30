@@ -20,9 +20,17 @@ use crate::network::media_server::{
 use crate::tags::{read_lrc_sidecar, read_tags};
 
 #[derive(serde::Serialize)]
+pub struct AppProcessStat {
+    pub pid: u32,
+    pub name: String,
+    pub memory_bytes: u64,
+}
+
+#[derive(serde::Serialize)]
 pub struct AppStats {
     pub memory_bytes: u64,
     pub cpu_percent: f32,
+    pub processes: Vec<AppProcessStat>,
 }
 
 static SYS: OnceLock<Mutex<System>> = OnceLock::new();
@@ -765,14 +773,46 @@ pub fn app_stats() -> Result<AppStats, String> {
 
     let mut memory_bytes = 0u64;
     let mut cpu_total = 0.0f32;
+    let mut processes = Vec::new();
     for pid in pids {
         let Some(process) = s.process(pid) else {
             continue;
         };
-        memory_bytes +=
-            platform_memory_bytes(pid.as_u32()).unwrap_or_else(|| process.memory());
+        let memory = platform_memory_bytes(pid.as_u32()).unwrap_or_else(|| process.memory());
+        memory_bytes += memory;
         cpu_total += process.cpu_usage();
+
+        let name = if pid == root_pid {
+            "Stars".to_string()
+        } else {
+            #[cfg(target_os = "linux")]
+            let exe_name = std::fs::read_link(format!("/proc/{}/exe", pid.as_u32()))
+                .ok()
+                .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+            #[cfg(not(target_os = "linux"))]
+            let exe_name: Option<String> = None;
+
+            exe_name.unwrap_or_else(|| {
+                let name = process.name().to_string_lossy().trim().to_string();
+                if name.is_empty() {
+                    "Unknown".to_string()
+                } else {
+                    name
+                }
+            })
+        };
+        processes.push(AppProcessStat {
+            pid: pid.as_u32(),
+            name,
+            memory_bytes: memory,
+        });
     }
+    processes.sort_by(|a, b| {
+        b.memory_bytes
+            .cmp(&a.memory_bytes)
+            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| a.pid.cmp(&b.pid))
+    });
 
     // Sysinfo reports one-core percentages (100% per busy core). Windows
     // Task Manager reports a share of all logical cores, so normalize there;
@@ -785,6 +825,7 @@ pub fn app_stats() -> Result<AppStats, String> {
     Ok(AppStats {
         memory_bytes,
         cpu_percent,
+        processes,
     })
 }
 

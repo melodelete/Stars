@@ -27,6 +27,7 @@ import { useStore } from "./store";
 import "./stores/themeStore";
 import {
   appStats,
+  type AppProcessStat,
   onFlacIntegrityComplete,
   onFlacIntegrityProgress,
   onScanProgress,
@@ -592,11 +593,13 @@ function MainApp() {
 }
 
 function formatMemory(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+  }
   const mb = bytes / (1024 * 1024);
   if (mb >= 1024) return `${(mb / 1024).toFixed(2)}GB`;
   if (mb >= 100) return `${Math.round(mb)}MB`;
-  if (mb >= 10) return `${mb.toFixed(1)}MB`;
-  return `${mb.toFixed(0)}MB`;
+  return `${mb.toFixed(1)}MB`;
 }
 
 function formatCpu(percent: number): string {
@@ -609,6 +612,8 @@ function TitlebarStats() {
   const [fps, setFps] = useState<number | null>(null);
   const [memBytes, setMemBytes] = useState<number | null>(null);
   const [cpu, setCpu] = useState<number | null>(null);
+  const [processes, setProcesses] = useState<AppProcessStat[]>([]);
+  const [showDetails, setShowDetails] = useState(false);
 
   // Live requestAnimationFrame measurement, not the monitor's refresh rate.
   useEffect(() => {
@@ -669,6 +674,7 @@ function TitlebarStats() {
         if (!cancelled) {
           setMemBytes(stats.memory_bytes);
           setCpu(stats.cpu_percent);
+          setProcesses(stats.processes);
         }
       } catch {
         // backend unavailable; leave previous values
@@ -688,17 +694,55 @@ function TitlebarStats() {
   if (memBytes === null) return null;
   return (
     <div
-      className="titlebar-stats"
-      title="Stars and its WebView helper processes: CPU and memory usage"
+      className="titlebar-stats-wrap"
+      onMouseEnter={() => setShowDetails(true)}
+      onMouseLeave={() => setShowDetails(false)}
     >
-      <span className="titlebar-stat-label">FPS</span>
-      <span className="titlebar-stat-value">{fps ?? "—"}</span>
-      <span className="titlebar-stat-label">CPU</span>
-      <span className="titlebar-stat-value">
-        {cpu === null ? "—" : formatCpu(cpu)}
-      </span>
-      <span className="titlebar-stat-label">MEM</span>
-      <span className="titlebar-stat-value">{formatMemory(memBytes)}</span>
+      <div className="titlebar-stats">
+        <span className="titlebar-stat-label">FPS</span>
+        <span className="titlebar-stat-value">{fps ?? "—"}</span>
+        <span className="titlebar-stat-label">CPU</span>
+        <span className="titlebar-stat-value">
+          {cpu === null ? "—" : formatCpu(cpu)}
+        </span>
+        <span className="titlebar-stat-label">MEM</span>
+        <span className="titlebar-stat-value">{formatMemory(memBytes)}</span>
+      </div>
+      {showDetails && (
+        <div className="titlebar-stats-popover" role="tooltip">
+          <div className="titlebar-stats-panel">
+            <div className="titlebar-stats-panel-head">
+              <span>Memory by process</span>
+              <span className="titlebar-stats-panel-total">
+                {formatMemory(memBytes)}
+              </span>
+            </div>
+            <div className="titlebar-stats-processes">
+              {processes.map((process) => (
+                <div className="titlebar-stats-process" key={process.pid}>
+                  <span
+                    className="titlebar-stats-process-name"
+                    title={`${process.name} (PID ${process.pid})`}
+                  >
+                    {process.name}
+                  </span>
+                  <span className="titlebar-stats-process-pid">
+                    #{process.pid}
+                  </span>
+                  <span className="titlebar-stats-process-mem">
+                    {formatMemory(process.memory_bytes)}
+                  </span>
+                </div>
+              ))}
+              {processes.length === 0 && (
+                <div className="titlebar-stats-empty">
+                  No process breakdown available
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

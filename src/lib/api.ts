@@ -195,9 +195,16 @@ export type RecentTrack = {
   listened_seconds: number;
   last_played: string;
 };
+export type AppProcessStat = {
+  pid: number;
+  name: string;
+  memory_bytes: number;
+};
+
 export type AppStats = {
   memory_bytes: number;
   cpu_percent: number;
+  processes: AppProcessStat[];
 };
 
 // ---------------------------------------------------------------------------
