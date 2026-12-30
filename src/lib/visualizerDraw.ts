@@ -56,6 +56,11 @@ export interface ScopeRenderState {
   spectrogram: Float32Array[];
   waveform: WaveformColumn[];
   lastTimestamp: number;
+  spectrogramCanvas: HTMLCanvasElement | null;
+  spectrogramContext: CanvasRenderingContext2D | null;
+  spectrogramImage: ImageData | null;
+  spectrogramImageWidth: number;
+  spectrogramImageHeight: number;
 }
 
 export function createScopeRenderState(): ScopeRenderState {
@@ -64,7 +69,27 @@ export function createScopeRenderState(): ScopeRenderState {
     spectrogram: [],
     waveform: [],
     lastTimestamp: 0,
+    spectrogramCanvas: null,
+    spectrogramContext: null,
+    spectrogramImage: null,
+    spectrogramImageWidth: 0,
+    spectrogramImageHeight: 0,
   };
+}
+
+export function releaseScopeRenderState(state: ScopeRenderState): void {
+  state.spectrogram.length = 0;
+  state.waveform.length = 0;
+  const canvas = state.spectrogramCanvas;
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  state.spectrogramCanvas = null;
+  state.spectrogramContext = null;
+  state.spectrogramImage = null;
+  state.spectrogramImageWidth = 0;
+  state.spectrogramImageHeight = 0;
 }
 
 export function prepareCanvas(canvas: HTMLCanvasElement): CanvasSurface | null {
@@ -477,17 +502,17 @@ const SPECTROGRAM_FFT_BANDS: Record<SpectrogramSettings["fftSize"], number> = {
   16384: 256,
 };
 
-function resampleSpectrumRow(row: Float32Array, bands: number): Float32Array {
-  if (row.length === bands) return row;
-  const result = new Float32Array(bands);
-  for (let index = 0; index < bands; index += 1) {
-    const position = (index / Math.max(1, bands - 1)) * (row.length - 1);
-    const lower = Math.floor(position);
-    const upper = Math.min(row.length - 1, lower + 1);
-    const blend = position - lower;
-    result[index] = (row[lower] ?? 0) * (1 - blend) + (row[upper] ?? 0) * blend;
-  }
-  return result;
+function sampleSpectrumBand(
+  row: Float32Array,
+  bands: number,
+  band: number,
+): number {
+  if (row.length === bands) return row[band] ?? 0;
+  const position = (band / Math.max(1, bands - 1)) * (row.length - 1);
+  const lower = Math.floor(position);
+  const upper = Math.min(row.length - 1, lower + 1);
+  const blend = position - lower;
+  return (row[lower] ?? 0) * (1 - blend) + (row[upper] ?? 0) * blend;
 }
 
 function spectrogramBand(
@@ -541,57 +566,96 @@ function drawSpectrogram(
     24,
     Math.min(512, Math.round(512 / Math.max(0.5, settings.speed))),
   );
-  const history = state.spectrogram
-    .slice(-visibleHistory)
-    .map((row) => resampleSpectrumRow(row, bands));
+  const historyCount = Math.min(visibleHistory, state.spectrogram.length);
+  const historyStart = state.spectrogram.length - historyCount;
 
-  const offscreen = document.createElement("canvas");
-  offscreen.width = Math.max(1, Math.floor(width));
-  offscreen.height = Math.max(1, Math.floor(height));
-  const offCtx = offscreen.getContext("2d");
+  const imageWidth = Math.max(1, Math.floor(width));
+  const imageHeight = Math.max(1, Math.floor(height));
+  if (!state.spectrogramCanvas) {
+    state.spectrogramCanvas = document.createElement("canvas");
+  }
+  const offscreen = state.spectrogramCanvas;
+  if (offscreen.width !== imageWidth || offscreen.height !== imageHeight) {
+    offscreen.width = imageWidth;
+    offscreen.height = imageHeight;
+  }
+  if (!state.spectrogramContext) {
+    state.spectrogramContext = offscreen.getContext("2d");
+  }
+  const offCtx = state.spectrogramContext;
   if (!offCtx) return;
-  const image = offCtx.createImageData(offscreen.width, offscreen.height);
+  if (
+    !state.spectrogramImage ||
+    state.spectrogramImageWidth !== imageWidth ||
+    state.spectrogramImageHeight !== imageHeight
+  ) {
+    state.spectrogramImage = offCtx.createImageData(imageWidth, imageHeight);
+    state.spectrogramImageWidth = imageWidth;
+    state.spectrogramImageHeight = imageHeight;
+  }
+  const image = state.spectrogramImage;
+  const pixels = image.data;
   const nyquist = (frame.sample_rate || 48000) / 2;
   const gamma =
     settings.mode === "sharper" ? 0.58 : settings.mode === "sharp" ? 0.78 : 1;
   const theme = visualizerTheme();
   const [ar, ag, ab] = theme.accentRgb;
+  const [sr, sg, sb] = theme.stageRgb;
+  const [tr, tg, tb] = theme.textRgb;
+  const lowR = ar * 0.45;
+  const lowG = ag * 0.45;
+  const lowB = ab * 0.45;
 
-  const colorFor = (value: number): [number, number, number] => {
-    const v = clamp01(Math.pow(clamp01(value), gamma));
-    if (v < 0.45) {
-      const t = v / 0.45;
-      return mix(theme.stageRgb, [ar * 0.45, ag * 0.45, ab * 0.45], t);
-    }
-    if (v < 0.78) {
-      const t = (v - 0.45) / 0.33;
-      return mix([ar * 0.45, ag * 0.45, ab * 0.45], [ar, ag, ab], t);
-    }
-    return mix([ar, ag, ab], theme.textRgb, (v - 0.78) / 0.22);
-  };
-
-  for (let x = 0; x < offscreen.width; x += 1) {
-    const age = settings.orient === "horizontal" ? offscreen.width - 1 - x : x;
+  for (let x = 0; x < imageWidth; x += 1) {
+    const age = settings.orient === "horizontal" ? imageWidth - 1 - x : x;
     const historyIndex =
-      history.length - 1 - Math.floor((age / offscreen.width) * history.length);
-    if (historyIndex < 0) continue;
-    const row = history[historyIndex];
-    for (let y = 0; y < offscreen.height; y += 1) {
-      const normalized = 1 - y / offscreen.height;
+      historyCount - 1 - Math.floor((age / imageWidth) * historyCount);
+    if (historyIndex < 0) {
+      for (let y = 0; y < imageHeight; y += 1) {
+        const index = (y * imageWidth + x) * 4;
+        pixels[index] = 0;
+        pixels[index + 1] = 0;
+        pixels[index + 2] = 0;
+        pixels[index + 3] = 0;
+      }
+      continue;
+    }
+    const row = state.spectrogram[historyStart + historyIndex];
+    for (let y = 0; y < imageHeight; y += 1) {
+      const normalized = 1 - y / imageHeight;
       const band = spectrogramBand(normalized, settings.scale, bands, nyquist);
-      const value = row[band] ?? 0;
+      const value = sampleSpectrumBand(row, bands, band);
       const tilted = clamp01(
         value + settings.tilt * (normalized - 0.5) * 0.035,
       );
       const contrasted = clamp01(
         Math.pow(tilted, 1 / Math.max(0.25, settings.contrast)),
       );
-      const [r, g, b] = colorFor(contrasted);
-      const index = (y * offscreen.width + x) * 4;
-      image.data[index] = r;
-      image.data[index + 1] = g;
-      image.data[index + 2] = b;
-      image.data[index + 3] = 255;
+      const v = clamp01(Math.pow(contrasted, gamma));
+      let r: number;
+      let g: number;
+      let b: number;
+      if (v < 0.45) {
+        const t = v / 0.45;
+        r = Math.round(sr + (lowR - sr) * t);
+        g = Math.round(sg + (lowG - sg) * t);
+        b = Math.round(sb + (lowB - sb) * t);
+      } else if (v < 0.78) {
+        const t = (v - 0.45) / 0.33;
+        r = Math.round(lowR + (ar - lowR) * t);
+        g = Math.round(lowG + (ag - lowG) * t);
+        b = Math.round(lowB + (ab - lowB) * t);
+      } else {
+        const t = (v - 0.78) / 0.22;
+        r = Math.round(ar + (tr - ar) * t);
+        g = Math.round(ag + (tg - ag) * t);
+        b = Math.round(ab + (tb - ab) * t);
+      }
+      const index = (y * imageWidth + x) * 4;
+      pixels[index] = r;
+      pixels[index + 1] = g;
+      pixels[index + 2] = b;
+      pixels[index + 3] = 255;
     }
   }
   offCtx.putImageData(image, 0, 0);

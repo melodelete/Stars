@@ -12933,3 +12933,35 @@ html.playlist-context-backward::view-transition-new(playlist-context-surface) {
 .modal-overlay[data-presence="exiting"] > .modal-content {
   transition-duration: var(--motion-structural-exit);
 }
+
+/* CSS-only navigation fallbacks (no View Transition snapshots). */
+html.app-nav-animating .route-content > * {
+  animation: astraSurfaceFadeIn var(--motion-app-view-enter)
+    var(--motion-structural-ease) both;
+}
+
+html.app-nav-animating.app-nav-down .route-content > * {
+  animation-name: astraAppViewDownEnter;
+}
+
+html.app-nav-animating.app-nav-up .route-content > * {
+  animation-name: astraAppViewUpEnter;
+}
+
+html.playlist-context-fallback-forward .playlist-page {
+  animation: libraryContextForwardEnter var(--motion-structural-enter)
+    var(--motion-structural-ease) both;
+}
+
+html.playlist-context-fallback-backward .playlist-page {
+  animation: libraryContextBackwardEnter var(--motion-structural-enter)
+    var(--motion-structural-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-nav-animating .route-content > *,
+  html.playlist-context-fallback-forward .playlist-page,
+  html.playlist-context-fallback-backward .playlist-page {
+    animation: none !important;
+  }
+}

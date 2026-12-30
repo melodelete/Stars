@@ -35,7 +35,6 @@ type PlayerStore = {
   libraryAlbums: Album[];
   libraryAlbumsKey: string | null;
   libraryAlbumsLoading: boolean;
-  artistArt: Record<string, string>;
   artistArtOverrides: Record<string, string>;
   setArtistArtOverride: (name: string, dataUrl: string) => void;
   clearArtistArtOverride: (name: string) => void;
@@ -126,8 +125,6 @@ type PlayerStore = {
   playingTrackId: number | null;
   setPlayingTrackId: (id: number | null) => void;
   fetchTrackArt: (path: string) => Promise<void>;
-  preloadTrackArt: (path: string) => Promise<void>;
-  preloadArtistArt: (name: string) => Promise<void>;
   fetchLyrics: (path: string) => Promise<void>;
   lyrics: LocalLyricsPayload | null;
   lyricsPath: string | null;
@@ -144,8 +141,6 @@ function errorMessage(error: unknown): string {
 
 const ARTIST_ART_OVERRIDES_KEY = "stars-artist-art-overrides";
 const MAX_ART_CACHE_ENTRIES = 2048;
-const inflightTrackArt = new Map<string, Promise<void>>();
-const inflightArtistArt = new Map<string, Promise<void>>();
 let libraryTracksRequest: { key: string; promise: Promise<void> } | null = null;
 let loadedTracksKey: string | null = null;
 let loadedTracksRef: Track[] | null = null;
@@ -589,7 +584,6 @@ export const useStore = create<PlayerStore>((set, get) => ({
   trackArt: null,
   trackMime: null,
   artCache: {},
-  artistArt: {},
   isBrowsingAlbum: false,
   playingTrackId: null,
   setPlayingTrackId: (id) => set({ playingTrackId: id }),
@@ -600,65 +594,6 @@ export const useStore = create<PlayerStore>((set, get) => ({
     set({ trackArt: dataUrl, trackMime: art?.mime ?? null });
     if (dataUrl)
       set((st) => ({ artCache: putArtCache(st.artCache, path, dataUrl) }));
-  },
-  preloadTrackArt: async (path: string) => {
-    const state = get();
-    if (state.artCache[path] || inflightTrackArt.has(path)) return;
-    const request = (async () => {
-      const art = await api.libraryTrackArt(path);
-      const dataUrl = art?.path ? convertFileSrc(art.path) : null;
-      if (dataUrl) {
-        await decodeArtwork(dataUrl);
-        set((st) => ({ artCache: putArtCache(st.artCache, path, dataUrl) }));
-      }
-    })().finally(() => {
-      inflightTrackArt.delete(path);
-    });
-    inflightTrackArt.set(path, request);
-    await request;
-  },
-
-  preloadArtistArt: async (name: string) => {
-    const state = get();
-    if (state.artistArt[name] || inflightArtistArt.has(name)) return;
-    const request = (async () => {
-      const tryPaths = async (paths: Iterable<string>) => {
-        for (const path of paths) {
-          const art = await api.libraryTrackArt(path);
-          const dataUrl = art?.path ? convertFileSrc(art.path) : null;
-          if (dataUrl) {
-            await decodeArtwork(dataUrl);
-            set((st) => ({
-              artistArt: putArtCache(st.artistArt, name, dataUrl),
-            }));
-            return true;
-          }
-        }
-        return false;
-      };
-
-      const albumPaths = new Set<string>();
-      const albums = await api.libraryAlbums(name, 24, false, false);
-      for (const album of albums ?? []) {
-        if (album.track_path) albumPaths.add(album.track_path);
-      }
-      if (await tryPaths(albumPaths)) return;
-
-      const trackPaths = new Set<string>();
-      const tracks = await api.libraryTracks({
-        offset: 0,
-        limit: 24,
-        artist: name,
-      });
-      for (const track of tracks ?? []) {
-        if (track.path) trackPaths.add(track.path);
-      }
-      await tryPaths(trackPaths);
-    })().finally(() => {
-      inflightArtistArt.delete(name);
-    });
-    inflightArtistArt.set(name, request);
-    await request;
   },
   fetchLyrics: async (path) => {
     if (!path.trim()) {

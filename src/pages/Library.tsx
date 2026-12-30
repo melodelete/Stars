@@ -27,7 +27,6 @@ import { useAudioControls } from "@/hooks/useAudioEvents";
 import {
   libraryAlbumTracks,
   libraryArtistTracks,
-  libraryArtCachePending,
   mediaServerKey,
   onArtCacheMigrated,
   trackSourceKey,
@@ -36,7 +35,6 @@ import {
 } from "../lib/api";
 import { useMediaServerStore } from "../stores/mediaServerStore";
 import { toQueueTracks } from "../lib/queue";
-import { useNearViewport } from "../hooks/useNearViewport";
 import {
   isPersistedRecord,
   loadPersistedUiState,
@@ -52,9 +50,8 @@ import {
   getLibraryTabTransitionScopeClasses,
   resolveLibraryTabTransitionDirection,
 } from "../lib/libraryTabMotion";
+import { useViewportPresence } from "../hooks/useViewportPresence";
 import { artworkFileUrl } from "../lib/artwork";
-import { ArtworkPreloader } from "../lib/artworkPreload";
-import { useLibraryOptimizationPreferences } from "../lib/libraryOptimizations";
 
 function uniqueValues(values: (string | null | undefined)[]): string[] {
   return [
@@ -122,30 +119,20 @@ function resizeArtistImage(file: File, maxSize = 512): Promise<string> {
 
 function LazyCover({
   src,
-  onNeed,
   alt = "",
   className,
   fallback,
 }: {
   src?: string;
-  onNeed?: () => void;
   alt?: string;
   className: string;
   fallback: ReactNode;
 }) {
-  const onNeedRef = useRef(onNeed);
-  onNeedRef.current = onNeed;
-  const { ref: containerRef, near: nearViewport } =
-    useNearViewport<HTMLDivElement>();
-
-  useEffect(() => {
-    if (nearViewport && !src) onNeedRef.current?.();
-  }, [nearViewport, src]);
-
+  const [coverRef, present] = useViewportPresence<HTMLDivElement>();
   return (
-    <div className="lazy-cover" ref={containerRef}>
+    <div className="lazy-cover" ref={coverRef}>
       {fallback}
-      {src && (
+      {src && present && (
         <img
           src={src}
           alt={alt}
@@ -155,6 +142,19 @@ function LazyCover({
         />
       )}
     </div>
+  );
+}
+
+function CategoryArtwork({ src }: { src: string }) {
+  const [imageRef, present] = useViewportPresence<HTMLImageElement>();
+  return (
+    <img
+      ref={imageRef}
+      src={present ? src : undefined}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
   );
 }
 
@@ -270,17 +270,13 @@ export function Library() {
   const libraryAlbums = useStore((s) => s.libraryAlbums);
   const libraryAlbumsLoading = useStore((s) => s.libraryAlbumsLoading);
   const artists = useStore((s) => s.artists);
-  const artistArt = useStore((s) => s.artistArt);
   const artistArtOverrides = useStore((s) => s.artistArtOverrides);
   const setArtistArtOverride = useStore((s) => s.setArtistArtOverride);
   const clearArtistArtOverride = useStore((s) => s.clearArtistArtOverride);
-  const preloadArtistArt = useStore((s) => s.preloadArtistArt);
   const fetchLibraryAlbums = useStore((s) => s.fetchLibraryAlbums);
   const fetchArtists = useStore((s) => s.fetchArtists);
   const selectedTrack = useStore((s) => s.selectedTrack);
   const playingTrackId = useStore((s) => s.playingTrackId);
-  const artCache = useStore((s) => s.artCache);
-  const preloadTrackArt = useStore((s) => s.preloadTrackArt);
   const mediaServers = useMediaServerStore((s) => s.servers);
   const loadMediaServers = useMediaServerStore((s) => s.load);
   const { playCollection, queueCollection, addToQueue, setShuffle } =
@@ -437,20 +433,6 @@ export function Library() {
   }, [load]);
 
   useEffect(() => {
-    // Warm the heavier grid tabs after the initial view settles so switching
-    // to Albums does not wait on the first database request.
-    const timer = window.setTimeout(() => {
-      void fetchLibraryAlbums(!showSingles).catch((error: unknown) =>
-        console.error("Could not preload library albums", error),
-      );
-      void fetchArtists().catch((error: unknown) =>
-        console.error("Could not preload library artists", error),
-      );
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [fetchArtists, fetchLibraryAlbums, showSingles]);
-
-  useEffect(() => {
     if (!scanProgress?.finished) {
       lastScanRefreshRef.current = null;
       return;
@@ -503,12 +485,9 @@ export function Library() {
         first?.album_artist ||
         (credits.length > 1 ? "Various Artists" : credits[0]) ||
         "Unknown artist";
-      const cachedTrack = tracks.find((track) => artCache[track.path]);
       const artwork =
         artworkFileUrl(album?.art_path) ||
-        artworkFileUrl(tracks.find((track) => track.art_path)?.art_path) ||
-        (album?.track_path ? artCache[album.track_path] : null) ||
-        (cachedTrack ? artCache[cachedTrack.path] : null);
+        artworkFileUrl(tracks.find((track) => track.art_path)?.art_path);
       return {
         kind: "album" as const,
         eyebrow: "ALBUM",
@@ -529,7 +508,6 @@ export function Library() {
       const artistRecord = artists.find(
         (artist) => artist.name === selectedArtist,
       );
-      const cachedTrack = tracks.find((track) => artCache[track.path]);
       return {
         kind: "artist" as const,
         eyebrow: "ARTIST",
@@ -543,16 +521,12 @@ export function Library() {
         artwork:
           artistArtOverrides[selectedArtist] ||
           artworkFileUrl(artistRecord?.art_path) ||
-          artworkFileUrl(tracks.find((track) => track.art_path)?.art_path) ||
-          artistArt[selectedArtist] ||
-          (cachedTrack ? artCache[cachedTrack.path] : null),
+          artworkFileUrl(tracks.find((track) => track.art_path)?.art_path),
       };
     }
     return null;
   }, [
     libraryAlbums,
-    artCache,
-    artistArt,
     artistArtOverrides,
     artists,
     isBrowsingAlbum,
@@ -1184,50 +1158,6 @@ export function Library() {
 
   // Virtualized track list: only rows inside the scroll window (+ buffer) are
   // mounted, so artwork IPC and DOM work scale with what's visible, not library size.
-  const { preloadArtwork, keepSectionsLoaded } =
-    useLibraryOptimizationPreferences();
-  const [artCacheReady, setArtCacheReady] = useState(false);
-  const artworkPreloaderRef = useRef<ArtworkPreloader | null>(null);
-  useEffect(() => {
-    if (!preloadArtwork || !artCacheReady) {
-      artworkPreloaderRef.current?.dispose();
-      artworkPreloaderRef.current = null;
-      return;
-    }
-    const previous = artworkPreloaderRef.current;
-    const preloader =
-      previous && !previous.isDisposed ? previous : new ArtworkPreloader();
-    artworkPreloaderRef.current = preloader;
-    const urls = new Set<string>();
-    const add = (url: string | null | undefined) => {
-      if (url && !url.startsWith("data:")) urls.add(url);
-    };
-    for (const album of libraryAlbums) add(artworkFileUrl(album.art_path));
-    for (const artist of artists) add(artworkFileUrl(artist.art_path));
-    for (const url of Object.values(artistArt)) add(url);
-    for (const track of libraryTracks) add(artworkFileUrl(track.art_path));
-    for (const track of tracks) add(artworkFileUrl(track.art_path));
-    for (const track of favoriteTracks) add(artworkFileUrl(track.art_path));
-    preloader.enqueue(urls);
-  }, [
-    artCacheReady,
-    artists,
-    artistArt,
-    favoriteTracks,
-    libraryAlbums,
-    libraryTracks,
-    preloadArtwork,
-    tracks,
-  ]);
-
-  useEffect(
-    () => () => {
-      artworkPreloaderRef.current?.dispose();
-      artworkPreloaderRef.current = null;
-    },
-    [],
-  );
-
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -1242,28 +1172,16 @@ export function Library() {
           force: true,
         }),
       ]);
-      if (!disposed) setArtCacheReady(true);
     };
     void (async () => {
       const stop = await onArtCacheMigrated((count) => {
-        if (disposed) return;
-        if (count > 0) {
-          void refreshMigratedArt();
-        } else {
-          setArtCacheReady(true);
-        }
+        if (!disposed && count > 0) void refreshMigratedArt();
       });
       if (disposed) {
         stop();
         return;
       }
       unlisten = stop;
-      try {
-        const pending = await libraryArtCachePending();
-        if (!pending && !disposed) setArtCacheReady(true);
-      } catch {
-        if (!disposed) setArtCacheReady(true);
-      }
     })();
     return () => {
       disposed = true;
@@ -1377,13 +1295,7 @@ export function Library() {
                       aria-hidden="true"
                     >
                       {artworks.map((artUrl) => (
-                        <img
-                          key={artUrl}
-                          src={artUrl}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                        />
+                        <CategoryArtwork key={artUrl} src={artUrl} />
                       ))}
                     </span>
                   )}
@@ -1427,11 +1339,7 @@ export function Library() {
           {shownAlbums.length > 0 && (
             <div className="album-grid">
               {shownAlbums.map((album) => {
-                const artUrl =
-                  artworkFileUrl(album.art_path) ??
-                  (album.track_path ? artCache[album.track_path] : undefined) ??
-                  undefined;
-                const needsPreload = !artUrl && !!album.track_path;
+                const artUrl = artworkFileUrl(album.art_path) ?? undefined;
                 return (
                   <div
                     key={album.id}
@@ -1464,11 +1372,6 @@ export function Library() {
                   >
                     <LazyCover
                       src={artUrl}
-                      onNeed={
-                        needsPreload
-                          ? () => preloadTrackArt(album.track_path!)
-                          : undefined
-                      }
                       className="album-art"
                       fallback={
                         <div
@@ -1519,13 +1422,11 @@ export function Library() {
           </div>
     ),
     [
-      artCache,
       detail,
       isScanning,
       libView,
       libraryAlbums.length,
       libraryAlbumsLoading,
-      preloadTrackArt,
       shownAlbums,
       sourceFilter,
     ],
@@ -1543,9 +1444,7 @@ export function Library() {
                 const artUrl =
                   artistArtOverrides[artist.name] ||
                   artworkFileUrl(artist.art_path) ||
-                  artistArt[artist.name];
-                const needsPreload =
-                  !artUrl && !artistArtOverrides[artist.name];
+                  undefined;
                 return (
                   <div
                     key={artist.name}
@@ -1577,11 +1476,6 @@ export function Library() {
                   >
                     <LazyCover
                       src={artUrl}
-                      onNeed={
-                        needsPreload
-                          ? () => preloadArtistArt(artist.name)
-                          : undefined
-                      }
                       className="album-art"
                       fallback={
                         <div
@@ -1624,12 +1518,10 @@ export function Library() {
           </div>
     ),
     [
-      artistArt,
       artistArtOverrides,
       detail,
       isScanning,
       libView,
-      preloadArtistArt,
       shownArtists,
       sourceFilter,
     ],
@@ -2213,12 +2105,12 @@ export function Library() {
         <div
           className={`library-surface${viewTransitionsAvailable ? "" : ` library-motion-surface is-${libraryMotion.direction}`}`}
         >
-          {keepSectionsLoaded
-            ? categoryPanels
-            : categoryPanels.filter(
-                (_, index) =>
-                  (["genres", "years", "folders"] as const)[index] === libView,
-              )}
+          {isCategoryView &&
+            categoryFilter === null &&
+            categoryPanels.filter(
+              (_, index) =>
+                (["genres", "years", "folders"] as const)[index] === libView,
+            )}
 
           <div
             className="library-panel"
@@ -2317,9 +2209,9 @@ export function Library() {
 
           </div>
 
-          {(keepSectionsLoaded || libView === "albums") && albumPanel}
+          {libView === "albums" && albumPanel}
 
-          {(keepSectionsLoaded || libView === "artists") && artistPanel}
+          {libView === "artists" && artistPanel}
 
           {!loading &&
             (((libView === "tracks" ||

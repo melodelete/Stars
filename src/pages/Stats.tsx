@@ -7,6 +7,7 @@ import {
 } from "../lib/persistedUiState";
 import { useAudioControls } from "../hooks/useAudioEvents";
 import { usePresence } from "../hooks/usePresence";
+import { artworkFileUrl } from "../lib/artwork";
 import {
   libraryAlbumTracks,
   libraryArtistTracks,
@@ -209,8 +210,6 @@ function RankingCard<T>({
 
 export function Stats() {
   const dashboard = useStore((state) => state.listeningDashboard);
-  const artCache = useStore((state) => state.artCache);
-  const preloadTrackArt = useStore((state) => state.preloadTrackArt);
   const loadDashboard = useStore((state) => state.loadListeningDashboard);
   const { playCollection } = useAudioControls();
   const [loading, setLoading] = useState(true);
@@ -270,21 +269,6 @@ export function Stats() {
         window.clearTimeout(checkpointTimeout.current);
     };
   }, [refresh]);
-
-  const artworkPaths = useMemo(() => {
-    const paths = new Set<string>();
-    const add = (path: string | null | undefined) => {
-      if (path && !artCache[path]) paths.add(path);
-    };
-    dashboard?.top_tracks.forEach(({ track }) => add(track.path));
-    dashboard?.top_artists.forEach((artist) => add(artist.path));
-    dashboard?.top_albums.forEach((album) => add(album.path));
-    return [...paths];
-  }, [artCache, dashboard]);
-
-  useEffect(() => {
-    for (const path of artworkPaths) void preloadTrackArt(path);
-  }, [artworkPaths, preloadTrackArt]);
 
   const playableTracks = useMemo(
     () =>
@@ -489,7 +473,7 @@ export function Stats() {
                     `${track.artist || "Unknown"} · ${track.album || "Unknown"}`
                   }
                   getArtwork={({ track }) =>
-                    track.path ? artCache[track.path] : undefined
+                    artworkFileUrl(track.art_path) ?? undefined
                   }
                   getAvailable={({ track }) => !!track.path && track.id >= 0}
                   getPlays={({ play_count }) => play_count}
@@ -504,7 +488,7 @@ export function Stats() {
                   getTitle={(artist) => artist.name || "Unknown"}
                   getSubtitle={() => "Artist"}
                   getArtwork={(artist) =>
-                    artist.path ? artCache[artist.path] : undefined
+                    artworkFileUrl(artist.art_path) ?? undefined
                   }
                   getAvailable={(artist) => artist.available}
                   getPlays={(artist) => artist.play_count}
@@ -519,7 +503,7 @@ export function Stats() {
                   getTitle={(album) => album.name || "Unknown"}
                   getSubtitle={(album) => album.artist || "Unknown"}
                   getArtwork={(album) =>
-                    album.path ? artCache[album.path] : undefined
+                    artworkFileUrl(album.art_path) ?? undefined
                   }
                   getAvailable={(album) => album.available}
                   getPlays={(album) => album.play_count}

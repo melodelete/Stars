@@ -96,6 +96,7 @@ export type Playlist = {
   name: string;
   track_count: number;
   track_path: string | null;
+  art_path: string | null;
   last_played: string | null;
   kind: "normal" | "dynamic";
   rules_json: string | null;
@@ -217,8 +218,6 @@ export const libraryRemoveFolder = (path: string) =>
   invoke<void>("library_remove_folder", { path });
 export const libraryFolders = () => invoke<string[]>("library_folders", {});
 export const libraryScan = () => invoke<ScanProgress>("library_scan", {});
-export const libraryArtCachePending = () =>
-  invoke<boolean>("library_art_cache_pending");
 export const libraryStartFlacIntegrity = () =>
   invoke<void>("library_start_flac_integrity", {});
 export const libraryRemoveMissing = () =>

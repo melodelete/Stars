@@ -87,6 +87,7 @@ function AmbientSpectrum() {
     };
 
     const resize = () => {
+      if (document.visibilityState === "hidden") return;
       const rect = canvas.getBoundingClientRect();
       // Ambient bars are soft background texture; rendering at CSS resolution
       // rather than Retina resolution cuts fill cost by 4x on 2x displays.
@@ -101,6 +102,7 @@ function AmbientSpectrum() {
     };
 
     const onFrame = () => {
+      if (document.visibilityState === "hidden") return;
       if (!useAudioStore.getState().state.playing) return;
       const frame = getVisualizerFrame();
       if (!frame || frame.timestamp_ms === lastFrameStamp) return;
@@ -115,13 +117,20 @@ function AmbientSpectrum() {
     const release = startVisualizerFrames();
     const unsubscribe = subscribeVisualizerFrames(onFrame);
     const observer = new ResizeObserver(resize);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") resize();
+    };
     observer.observe(canvas);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     resize();
 
     return () => {
       observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       unsubscribe();
       release();
+      canvas.width = 0;
+      canvas.height = 0;
     };
   }, []);
 

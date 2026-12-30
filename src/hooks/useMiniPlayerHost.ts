@@ -205,7 +205,7 @@ export function useMiniPlayerHost(): void {
         artAttemptRef.current = trackPathNow;
         void useStore
           .getState()
-          .preloadTrackArt(trackPathNow)
+          .fetchTrackArt(trackPathNow)
           .catch((error: unknown) =>
             console.error("Could not load mini player artwork", error),
           );

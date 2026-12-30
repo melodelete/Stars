@@ -9,6 +9,7 @@ import {
   drawScope,
   IDLE_FRAME,
   prepareCanvas,
+  releaseScopeRenderState,
 } from "@/lib/visualizerDraw";
 import type { ScopeKind, ScopeSettingsMap } from "@/types/visualizer";
 import { useThemeStore } from "@/stores/themeStore";
@@ -32,6 +33,7 @@ export function ScopeCanvas({ scope, settings, className }: ScopeCanvasProps) {
 
   renderRef.current = () => {
     if (useFullscreenStore.getState().open) return;
+    if (document.visibilityState === "hidden") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const frame = getVisualizerFrame();
@@ -50,15 +52,26 @@ export function ScopeCanvas({ scope, settings, className }: ScopeCanvasProps) {
 
   useEffect(() => {
     stateRef.current = createScopeRenderState();
+    const canvas = canvasRef.current;
     const release = startVisualizerFrames();
     const unsubscribe = subscribeVisualizerFrames(() => renderRef.current());
     const observer = new ResizeObserver(() => renderRef.current());
-    if (canvasRef.current) observer.observe(canvasRef.current);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") renderRef.current();
+    };
+    if (canvas) observer.observe(canvas);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     renderRef.current();
     return () => {
       unsubscribe();
       observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       release();
+      releaseScopeRenderState(stateRef.current);
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     };
   }, [scope]);
 

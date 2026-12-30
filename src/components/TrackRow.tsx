@@ -15,8 +15,8 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatTime } from "../components/ui";
 import { useStore } from "../store";
+import { useViewportPresence } from "../hooks/useViewportPresence";
 import { useAudioControls } from "@/hooks/useAudioEvents";
-import { useNearViewport } from "@/hooks/useNearViewport";
 import { useAudioStore } from "@/stores/useAudioStore";
 import { useMetadataEditorStore } from "@/stores/metadataEditorStore";
 import {
@@ -56,7 +56,6 @@ export function TrackRow({
   const preference = useStore((s) => s.trackPreferences[track.id]);
   const cachedArtUrl = useStore((s) => s.artCache[track.path] ?? null);
   const artUrl = artworkFileUrl(track.art_path) ?? cachedArtUrl;
-  const preloadTrackArt = useStore((s) => s.preloadTrackArt);
   const setTrackRating = useStore((s) => s.setTrackRating);
   const setTrackFavorite = useStore((s) => s.setTrackFavorite);
   const addTrackToPlaylist = useStore((s) => s.addTrackToPlaylist);
@@ -84,14 +83,7 @@ export function TrackRow({
   );
   const playlistPopoverRef = useRef<HTMLSpanElement>(null);
   const queueFeedbackTimer = useRef<number | null>(null);
-  const { ref: rowRef, near: nearViewport } = useNearViewport<HTMLDivElement>();
-
-  // Long, non-virtualized lists such as a large playlist should not fetch every
-  // cover at once. Fetch once the row is near the viewport, and refetch if a
-  // cached cover was evicted.
-  useEffect(() => {
-    if (nearViewport && !artUrl) void preloadTrackArt(track.path);
-  }, [artUrl, nearViewport, preloadTrackArt, track.path]);
+  const [rowRef, rowNearViewport] = useViewportPresence<HTMLDivElement>();
 
   const title = track.title || track.path.split("/").pop() || "Unknown";
   const artist = track.artist || "Unknown Artist";
@@ -322,7 +314,7 @@ export function TrackRow({
           <span className="track-art track-art-empty" aria-hidden="true">
             {title.charAt(0).toUpperCase()}
           </span>
-          {artUrl && (
+          {artUrl && rowNearViewport && (
             <img
               src={artUrl}
               alt=""

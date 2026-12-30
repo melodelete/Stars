@@ -1001,6 +1001,10 @@ export function HomeGreetingCard({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       resizeObserver.disconnect();
       observer.disconnect();
+      skyCanvas.width = 0;
+      skyCanvas.height = 0;
+      starCanvas.width = 0;
+      starCanvas.height = 0;
     };
   }, [hasLibraryContent]);
 

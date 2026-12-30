@@ -1,23 +1,21 @@
-import { useStore } from "../../store";
 
 export function HomeArtwork({
-  hash,
+  artworkUrl,
   playlist,
   favorites,
   isAlbumCard,
 }: {
-  hash: string | null;
+  artworkUrl: string | null;
   playlist?: boolean;
   favorites?: boolean;
   isAlbumCard?: boolean;
 }) {
-  const artCache = useStore((s) => s.artCache);
 
-  if (hash && artCache[hash]) {
+  if (artworkUrl) {
     return (
       <img
         className="home-media-artwork"
-        src={artCache[hash]}
+        src={artworkUrl}
         alt=""
         loading="lazy"
         decoding="async"

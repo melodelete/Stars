@@ -34,6 +34,7 @@ export function MiniPlayerBackdropVisualizer({
     if (!canvas) return;
 
     const draw = () => {
+      if (document.visibilityState === "hidden") return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
@@ -116,13 +117,20 @@ export function MiniPlayerBackdropVisualizer({
     const release = startVisualizerFrames();
     const unsubscribe = subscribeVisualizerFrames(draw);
     const observer = new ResizeObserver(draw);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") draw();
+    };
     observer.observe(canvas);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     draw();
 
     return () => {
       unsubscribe();
       observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       release();
+      canvas.width = 0;
+      canvas.height = 0;
     };
   }, []);
 

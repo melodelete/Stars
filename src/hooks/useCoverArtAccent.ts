@@ -26,7 +26,7 @@ export function useCoverArtAccent() {
   const artUrl = useStore((state) =>
     trackPath ? state.artCache[trackPath] : undefined,
   );
-  const preloadTrackArt = useStore((state) => state.preloadTrackArt);
+  const fetchTrackArt = useStore((state) => state.fetchTrackArt);
   const accentSource = useThemeStore((state) => state.accentSource);
   const method = useThemeStore((state) => state.coverArtAccentMethod);
   const presetId = useThemeStore((state) => state.presetId);
@@ -45,7 +45,7 @@ export function useCoverArtAccent() {
       return;
     }
     if (!artUrl) {
-      void preloadTrackArt(trackPath);
+      void fetchTrackArt(trackPath);
       setCoverArtAccent(null);
       return;
     }
@@ -74,7 +74,7 @@ export function useCoverArtAccent() {
     artUrl,
     isLight,
     method,
-    preloadTrackArt,
+    fetchTrackArt,
     setCoverArtAccent,
     trackPath,
   ]);

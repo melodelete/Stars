@@ -10,6 +10,7 @@ interface VisualizerEventPayload {
 let currentFrame: VisualizerFrame | null = null;
 const listeners = new Set<() => void>();
 let startCount = 0;
+let listenerGeneration = 0;
 let stopListening: (() => void) | null = null;
 let demoFrame = 0;
 let demoTimer: number | null = null;
@@ -88,15 +89,26 @@ function stopDemo() {
 export function startVisualizerFrames(): () => void {
   startCount += 1;
   if (startCount === 1) {
+    const generation = ++listenerGeneration;
     const isTauri =
       typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
     if (isTauri) {
       void listen<VisualizerEventPayload>("audio:visualizer", (event) => {
+        if (
+          generation !== listenerGeneration ||
+          startCount === 0
+        ) {
+          return;
+        }
         if (event.payload?.type === "VisualizerData" && event.payload.data) {
           publish(event.payload.data);
         }
       }).then((unlisten) => {
+        if (generation !== listenerGeneration || startCount === 0) {
+          unlisten();
+          return;
+        }
         stopListening = unlisten;
       });
     } else {
@@ -107,6 +119,7 @@ export function startVisualizerFrames(): () => void {
   return () => {
     startCount = Math.max(0, startCount - 1);
     if (startCount === 0) {
+      listenerGeneration += 1;
       stopListening?.();
       stopListening = null;
       stopDemo();

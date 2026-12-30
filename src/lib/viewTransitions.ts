@@ -1,142 +1,90 @@
 import type { AppViewTransitionDirection } from "./appViewMotion";
-export interface StarsViewTransition {
-  finished: Promise<void>;
-  ready: Promise<void>;
-  updateCallbackDone: Promise<void>;
-  skipTransition: () => void;
-}
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (
-    update: () => void | Promise<void>,
-  ) => StarsViewTransition;
-};
+// Native View Transitions (document.startViewTransition) are intentionally not
+// used: WebKit keeps the captured full-surface snapshot layers alive across
+// route/tab changes, which grows the WebContent process by hundreds of MB per
+// navigation pass. Use lightweight CSS entrance animations on the live DOM.
+const FALLBACK_DURATION_MS = 260;
+const fallbackTimers = new Map<string, number>();
 
-const activeScopedTransitions = new Map<string, StarsViewTransition>();
-let transitionUpdateDepth = 0;
-export const VIEW_TRANSITION_ROOT_OPT_OUT_CLASS =
-  "view-transition-root-opt-out";
-
-type ViewTransitionScope = string | string[] | undefined;
-
-function canAnimateViewTransition(): boolean {
-  if (typeof document === "undefined" || typeof window === "undefined") {
-    return false;
-  }
-  if (
-    typeof (document as ViewTransitionDocument).startViewTransition !==
-    "function"
-  ) {
-    return false;
-  }
+function prefersReducedMotion(): boolean {
   return (
-    typeof window.matchMedia !== "function" ||
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
 export function canUseViewTransitions(): boolean {
-  return canAnimateViewTransition();
+  return false;
 }
 
-function normalizeScopeClassNames(
-  scopeClassName: ViewTransitionScope,
-): string[] {
+function fallbackClassesForScope(scope: string): string[] {
+  switch (scope.trim()) {
+    case "app-view-transition-active":
+      return ["app-nav-animating"];
+    case "app-view-transition-up":
+      return ["app-nav-up"];
+    case "app-view-transition-down":
+      return ["app-nav-down"];
+    case "playlist-context-forward":
+      return ["playlist-context-fallback-forward"];
+    case "playlist-context-backward":
+      return ["playlist-context-fallback-backward"];
+    default:
+      return [];
+  }
+}
+
+function normalizeFallbackClasses(scopeClassName?: string | string[]): string[] {
   if (!scopeClassName) return [];
-  const scopeClassNames = Array.isArray(scopeClassName)
+  const scopes = Array.isArray(scopeClassName)
     ? scopeClassName
     : [scopeClassName];
-  return [
-    ...new Set(scopeClassNames.map((name) => name.trim()).filter(Boolean)),
-  ];
+  const classes = new Set<string>();
+  for (const scope of scopes) {
+    for (const className of fallbackClassesForScope(scope)) {
+      classes.add(className);
+    }
+  }
+  return [...classes];
+}
+
+function playFallbackClasses(classes: string[]): void {
+  if (classes.length === 0 || typeof document === "undefined") return;
+  if (prefersReducedMotion()) return;
+  const root = document.documentElement;
+  root.classList.remove(...classes);
+  // Restart the CSS animation if the same element is animated again.
+  void root.offsetWidth;
+  root.classList.add(...classes);
+  const key = classes.join(" ");
+  const existing = fallbackTimers.get(key);
+  if (existing !== undefined) window.clearTimeout(existing);
+  const timer = window.setTimeout(() => {
+    root.classList.remove(...classes);
+    fallbackTimers.delete(key);
+  }, FALLBACK_DURATION_MS);
+  fallbackTimers.set(key, timer);
 }
 
 export async function runViewTransition(
   update: () => void | Promise<void>,
-  scopeClassName?: ViewTransitionScope,
+  scopeClassName?: string | string[],
 ): Promise<void> {
-  if (transitionUpdateDepth > 0) {
-    await update();
-    return;
-  }
-
-  if (!canAnimateViewTransition()) {
-    await update();
-    return;
-  }
-
-  const startViewTransition = (document as ViewTransitionDocument)
-    .startViewTransition;
-  if (!startViewTransition) {
-    await update();
-    return;
-  }
-
-  const requestedScopeClassNames = normalizeScopeClassNames(scopeClassName);
-  const scopeClassNames =
-    requestedScopeClassNames.length > 0
-      ? normalizeScopeClassNames([
-          ...requestedScopeClassNames,
-          VIEW_TRANSITION_ROOT_OPT_OUT_CLASS,
-        ])
-      : [];
-
-  if (scopeClassNames.length > 0) {
-    const transitionsToSkip = new Set<StarsViewTransition>();
-    for (const className of scopeClassNames) {
-      const activeTransition = activeScopedTransitions.get(className);
-      if (activeTransition) transitionsToSkip.add(activeTransition);
-    }
-    for (const activeTransition of transitionsToSkip) {
-      activeTransition.skipTransition();
-    }
-    document.documentElement.classList.add(...scopeClassNames);
-  }
-
-  let transition: StarsViewTransition;
-  try {
-    transition = startViewTransition.call(document, async () => {
-      transitionUpdateDepth += 1;
-      try {
-        await update();
-      } finally {
-        transitionUpdateDepth -= 1;
-      }
-    });
-  } catch {
-    if (scopeClassNames.length > 0) {
-      document.documentElement.classList.remove(...scopeClassNames);
-    }
-    await update();
-    return;
-  }
-
-  if (scopeClassNames.length > 0) {
-    for (const className of scopeClassNames) {
-      activeScopedTransitions.set(className, transition);
-    }
-    void transition.finished.finally(() => {
-      const completedClassNames = scopeClassNames.filter(
-        (className) => activeScopedTransitions.get(className) === transition,
-      );
-      for (const className of completedClassNames) {
-        activeScopedTransitions.delete(className);
-      }
-      if (completedClassNames.length > 0) {
-        document.documentElement.classList.remove(...completedClassNames);
-      }
-    });
-  }
-
-  await transition.updateCallbackDone;
+  const classes = normalizeFallbackClasses(scopeClassName);
+  await update();
+  playFallbackClasses(classes);
 }
-
 
 export function runAppViewTransition(
   update: () => void | Promise<void>,
   direction: AppViewTransitionDirection = null,
 ): void {
-  const scopeClassNames = ["app-view-transition-active"];
-  if (direction) scopeClassNames.push(`app-view-transition-${direction}`);
-  void runViewTransition(update, scopeClassNames);
+  const fallbackClasses = ["app-nav-animating"];
+  if (direction) fallbackClasses.push(`app-nav-${direction}`);
+  void (async () => {
+    await update();
+    playFallbackClasses(fallbackClasses);
+  })();
 }

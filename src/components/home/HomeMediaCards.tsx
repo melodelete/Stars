@@ -11,7 +11,7 @@ import { useHoverRevealCard } from "../../hooks/useHoverRevealCard";
 interface HomeMediaProps {
   title: string;
   subtitle: ReactNode;
-  artworkHash: string | null;
+  artworkUrl: string | null;
   playback: {
     playing: boolean;
     pending: boolean;
@@ -23,7 +23,7 @@ interface HomeMediaProps {
 function HomeCollectionCardInner({
   title,
   subtitle,
-  artworkHash,
+  artworkUrl,
   playback,
   onPlay,
   onOpen,
@@ -113,7 +113,7 @@ function HomeCollectionCardInner({
         data-controller-context="true"
       >
         <HomeArtwork
-          hash={artworkHash}
+          artworkUrl={artworkUrl}
           playlist={playlist}
           favorites={favorites}
         />
@@ -148,7 +148,7 @@ export const HomeCollectionCard = memo(
     return (
       prev.title === next.title &&
       prev.subtitle === next.subtitle &&
-      prev.artworkHash === next.artworkHash &&
+      prev.artworkUrl === next.artworkUrl &&
       prev.playback.playing === next.playback.playing &&
       prev.playback.pending === next.playback.pending &&
       prev.playback.disabled === next.playback.disabled &&
@@ -168,7 +168,7 @@ export const HomeCollectionCard = memo(
 function HomeAlbumCardInner({
   title,
   subtitle,
-  artworkHash,
+  artworkUrl,
   playback,
   onPlay,
   onOpen,
@@ -195,7 +195,7 @@ function HomeAlbumCardInner({
         data-controller-context="true"
       >
         <div className="home-media-artwork">
-          <HomeArtwork hash={artworkHash} isAlbumCard={true} />
+          <HomeArtwork artworkUrl={artworkUrl} isAlbumCard={true} />
         </div>
         <strong className="home-media-title">{title}</strong>
         <span className="home-media-subtitle">{subtitle}</span>
@@ -216,7 +216,7 @@ export const HomeAlbumCard = memo(HomeAlbumCardInner, (prev, next) => {
   return (
     prev.title === next.title &&
     prev.subtitle === next.subtitle &&
-    prev.artworkHash === next.artworkHash &&
+    prev.artworkUrl === next.artworkUrl &&
     prev.playback.playing === next.playback.playing &&
     prev.playback.pending === next.playback.pending &&
     prev.playback.disabled === next.playback.disabled &&
@@ -229,7 +229,7 @@ export const HomeAlbumCard = memo(HomeAlbumCardInner, (prev, next) => {
 function HomeTrackRowInner({
   title,
   subtitle,
-  artworkHash,
+  artworkUrl,
   playback,
   onPlay,
 }: Omit<HomeMediaProps, "subtitle"> & { subtitle: string }) {
@@ -252,7 +252,7 @@ function HomeTrackRowInner({
       title={reveal.reducedMotion ? `${title} — ${subtitle}` : undefined}
       data-controller-focusable={playback.disabled ? undefined : "true"}
     >
-      <HomeArtwork hash={artworkHash} />
+      <HomeArtwork artworkUrl={artworkUrl} />
       <span className="home-media-copy">
         <strong className="home-media-title" title={title}>
           {title}
@@ -270,7 +270,7 @@ export const HomeTrackRow = memo(HomeTrackRowInner, (prev, next) => {
   return (
     prev.title === next.title &&
     prev.subtitle === next.subtitle &&
-    prev.artworkHash === next.artworkHash &&
+    prev.artworkUrl === next.artworkUrl &&
     prev.playback.playing === next.playback.playing &&
     prev.playback.pending === next.playback.pending &&
     prev.playback.disabled === next.playback.disabled &&

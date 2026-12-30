@@ -57,6 +57,7 @@ import { usePhoneRemoteCommands } from "./hooks/usePhoneRemoteCommands";
 import { useMediaSession } from "./hooks/useMediaSession";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAnimatedAppNavigate } from "./hooks/useAnimatedAppNavigate";
+import { artworkFileUrl } from "./lib/artwork";
 import { useListeningHistory } from "./hooks/useListeningHistory";
 import { useVisualizerFrames } from "./hooks/useVisualizerFrames";
 import { useMiniPlayerHost } from "./hooks/useMiniPlayerHost";
@@ -90,8 +91,6 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
   const location = useLocation();
   const animatedNavigate = useAnimatedAppNavigate();
   const playlists = useStore((state) => state.playlists);
-  const artCache = useStore((state) => state.artCache);
-  const preloadTrackArt = useStore((state) => state.preloadTrackArt);
   const selectedPlaylistId = useStore((state) => state.selectedPlaylistId);
   const loadPlaylistTracks = useStore((state) => state.loadPlaylistTracks);
   const selectedPlaylist = new URLSearchParams(location.search).get("playlist");
@@ -108,25 +107,17 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
     return [...played, ...unplayed].slice(0, 2);
   }, [playlists]);
 
-  useEffect(() => {
-    for (const playlist of recentPlaylists) {
-      if (playlist.track_path && !artCache[playlist.track_path]) {
-        void preloadTrackArt(playlist.track_path);
-      }
-    }
-  }, [artCache, preloadTrackArt, recentPlaylists]);
-
   const links = [
     {
       id: FAVORITES_PLAYLIST_ID,
       label: "Favorites",
-      trackPath: null,
+      artPath: null,
       icon: <Heart size={18} />,
     },
     ...recentPlaylists.map((playlist, index) => ({
       id: playlist.id,
       label: playlist.name,
-      trackPath: playlist.track_path,
+      artPath: playlist.art_path,
       icon: index === 0 ? <History size={18} /> : <Clock size={18} />,
     })),
   ];
@@ -177,11 +168,13 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
             aria-label={link.label}
             aria-disabled={disabled}
           >
-            {link.trackPath && artCache[link.trackPath] ? (
+            {link.artPath ? (
               <img
                 className="sidebar-playlist-art"
-                src={artCache[link.trackPath]}
+                src={artworkFileUrl(link.artPath) ?? undefined}
                 alt=""
+                loading="lazy"
+                decoding="async"
               />
             ) : (
               link.icon

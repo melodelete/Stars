@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { artworkFileUrl } from "../lib/artwork";
 import { Shuffle, Clock, Filter } from "lucide-react";
 import { useStore } from "../store";
 import { useAudioControls } from "@/hooks/useAudioEvents";
@@ -23,8 +24,6 @@ export function Home() {
   const tracks = useStore((state) => state.tracks);
   const albums = useStore((state) => state.albums);
   const recentTracks = useStore((state) => state.recentTracks);
-  const artCache = useStore((state) => state.artCache);
-  const preloadTrackArt = useStore((state) => state.preloadTrackArt);
   const fetchTracks = useStore((state) => state.fetchTracks);
   const fetchAlbums = useStore((state) => state.fetchAlbums);
   const fetchAlbumTracks = useStore((state) => state.fetchAlbumTracks);
@@ -75,28 +74,7 @@ export function Home() {
     void fetchAlbums(undefined, 12, hideSingles, true);
   }, [fetchAlbums, hideSingles]);
 
-  // Preload cover art ONLY for the albums actually displayed (first 12)
-  useEffect(() => {
-    if (!homeDataLoaded) return;
 
-    const displayAlbums = albums.slice(0, 12);
-    for (const album of displayAlbums) {
-      // Try track_path first, then fall back to art_path
-      const path = album.track_path || album.art_path;
-      if (path && !artCache[path]) void preloadTrackArt(path);
-    }
-  }, [albums, artCache, preloadTrackArt, homeDataLoaded]);
-
-  // Recent tracks are keyed by their audio path in the shared art cache. The
-  // row's art_path is a sidecar file path, not a cache key, so load by path and
-  // hand the card the same key back.
-  useEffect(() => {
-    if (!homeDataLoaded) return;
-
-    for (const { track } of recentTracks.slice(0, 10)) {
-      if (track.path && !artCache[track.path]) void preloadTrackArt(track.path);
-    }
-  }, [recentTracks, artCache, preloadTrackArt, homeDataLoaded]);
 
   // Prepare data for home sections
   const recentAlbums = useMemo(
@@ -105,7 +83,7 @@ export function Home() {
         id: String(album.id),
         title: album.title,
         artist: album.artist || "Unknown artist",
-        artworkHash: album.track_path || album.art_path, // fallback to album art path if track_path is null
+        artworkUrl: artworkFileUrl(album.art_path),
         playback: {
           playing: false, // We don't have track IDs for albums in this context
           pending: false,
@@ -122,7 +100,7 @@ export function Home() {
         id: `recent-${rt.track.id}`,
         title: rt.track.title || "Unknown title",
         artist: rt.track.artist || "Unknown artist",
-        artworkHash: rt.track.path || null,
+        artworkUrl: artworkFileUrl(rt.track.art_path),
         playback: {
           playing: playingTrackId === rt.track.id,
           pending: false,

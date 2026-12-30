@@ -249,8 +249,10 @@ pub struct Playlist {
     pub id: i64,
     pub name: String,
     pub track_count: i64,
-    /// Path of the first track, used to show playlist cover art.
+    /// Path of the first track, used as the playlist's representative track.
     pub track_path: Option<String>,
+    /// Cached artwork path of the first track.
+    pub art_path: Option<String>,
     /// When this playlist was last played, used for sidebar recents.
     pub last_played: Option<String>,
     /// `normal` for manual playlists, `dynamic` for rule-based playlists.
@@ -1298,6 +1300,10 @@ impl LibraryDb {
                      INNER JOIN tracks t ON t.id = p.track_id
                      WHERE p.favorite = 1
                      ORDER BY COALESCE(t.title, t.path) COLLATE NOCASE LIMIT 1) AS track_path,
+                    (SELECT t.art_path FROM track_preferences p
+                     INNER JOIN tracks t ON t.id = p.track_id
+                     WHERE p.favorite = 1
+                     ORDER BY COALESCE(t.title, t.path) COLLATE NOCASE LIMIT 1) AS art_path,
                     NULL AS last_played,
                     'normal' AS kind,
                     NULL AS rules_json
@@ -1307,6 +1313,10 @@ impl LibraryDb {
                      INNER JOIN tracks t ON t.id = pt2.track_id
                      WHERE pt2.playlist_id = p.id
                      ORDER BY pt2.position LIMIT 1) AS track_path,
+                    (SELECT t.art_path FROM playlist_tracks pt2
+                     INNER JOIN tracks t ON t.id = pt2.track_id
+                     WHERE pt2.playlist_id = p.id
+                     ORDER BY pt2.position LIMIT 1) AS art_path,
                     (SELECT s.last_played FROM playlist_stats s
                      WHERE s.playlist_id = p.id) AS last_played,
                     COALESCE(p.kind, 'normal') AS kind,
@@ -1326,9 +1336,10 @@ impl LibraryDb {
                     name: row.get(1)?,
                     track_count: row.get(2)?,
                     track_path: row.get(3)?,
-                    last_played: row.get(4)?,
-                    kind: row.get(5)?,
-                    rules_json: row.get(6)?,
+                    art_path: row.get(4)?,
+                    last_played: row.get(5)?,
+                    kind: row.get(6)?,
+                    rules_json: row.get(7)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?
@@ -1363,6 +1374,7 @@ impl LibraryDb {
                 name,
                 track_count: tracks.len() as i64,
                 track_path: tracks.first().map(|track| track.path.clone()),
+                art_path: tracks.first().and_then(|track| track.art_path.clone()),
                 last_played,
                 kind: "dynamic".to_string(),
                 rules_json,

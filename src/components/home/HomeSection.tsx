@@ -151,7 +151,7 @@ export function HomeAlbumSection({
     id: string;
     title: string;
     artist: string;
-    artworkHash: string | null;
+    artworkUrl: string | null;
     playback: { playing: boolean; pending: boolean; disabled: boolean };
   }>;
   onOpen: (id: string) => void;
@@ -167,7 +167,7 @@ export function HomeAlbumSection({
             key={item.id}
             title={item.title}
             subtitle={item.artist}
-            artworkHash={item.artworkHash}
+            artworkUrl={item.artworkUrl}
             playback={item.playback}
             onPlay={() => onPlay(item.id)}
             onOpen={() => onOpen(item.id)}
@@ -198,7 +198,7 @@ export function HomeCollectionSection({
     id: string;
     title: string;
     subtitle: ReactNode;
-    artworkHash: string | null;
+    artworkUrl: string | null;
     playback: { playing: boolean; pending: boolean; disabled: boolean };
   }>;
   onOpen: (id: string) => void;
@@ -225,7 +225,7 @@ export function HomeCollectionSection({
             key={item.id}
             title={item.title}
             subtitle={item.subtitle}
-            artworkHash={item.artworkHash}
+            artworkUrl={item.artworkUrl}
             playback={item.playback}
             onPlay={() => onPlay(item.id)}
             onOpen={() => onOpen(item.id)}

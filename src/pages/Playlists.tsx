@@ -11,6 +11,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { artworkFileUrl } from "../lib/artwork";
 import {
   ListMusic,
   Plus,
@@ -253,16 +254,15 @@ function formatDuration(seconds: number | null): string {
 }
 
 function PlaylistArtwork({
-  trackPath,
+  artPath,
   className,
   icon,
 }: {
-  trackPath: string | null;
+  artPath: string | null;
   className: string;
   icon: ReactNode;
 }) {
-  const artCache = useStore((state) => state.artCache);
-  const artwork = trackPath ? artCache[trackPath] : undefined;
+  const artwork = artworkFileUrl(artPath);
   if (artwork) {
     return (
       <img
@@ -312,8 +312,6 @@ export function Playlists() {
   const selectedTrack = useStore((state) => state.selectedTrack);
   const playingTrackId = useStore((state) => state.playingTrackId);
   const setSelectedTrack = useStore((state) => state.setSelectedTrack);
-  const artCache = useStore((state) => state.artCache);
-  const preloadTrackArt = useStore((state) => state.preloadTrackArt);
   const { playCollection, setShuffle } = useAudioControls();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -376,17 +374,6 @@ export function Playlists() {
       setError(reason instanceof Error ? reason.message : String(reason)),
     );
   }, [loadPlaylists]);
-
-  // Playlist cards and the detail header use the first track's cached artwork.
-  useEffect(() => {
-    for (const playlist of playlists) {
-      if (playlist.track_path && !artCache[playlist.track_path]) {
-        void preloadTrackArt(playlist.track_path);
-      }
-    }
-  }, [playlists, artCache, preloadTrackArt]);
-
-  // Track rows fetch their own covers only when they approach the viewport.
 
   useEffect(() => {
     document.addEventListener("mousedown", handleGlobalMouseDown);
@@ -815,9 +802,7 @@ export function Playlists() {
   const isBuiltInPlaylist =
     selectedPlaylistId !== null &&
     BUILTIN_PLAYLIST_IDS.includes(selectedPlaylistId);
-  const currentArtwork = currentPlaylist?.track_path
-    ? artCache[currentPlaylist.track_path]
-    : undefined;
+  const currentArtwork = artworkFileUrl(currentPlaylist?.art_path);
   const collectionDuration = useMemo(() => {
     const seconds = filteredTracks.reduce(
       (total, track) => total + Math.max(0, track.duration_sec ?? 0),
@@ -992,7 +977,7 @@ export function Playlists() {
                     }}
                   >
                     <PlaylistArtwork
-                      trackPath={playlist.track_path}
+                      artPath={playlist.art_path}
                       className="playlist-pinned-art"
                       icon={builtInPlaylistIcon(playlist.id, 20)}
                     />
@@ -1064,7 +1049,7 @@ export function Playlists() {
                   onClick={() => void selectPlaylist(playlist.id)}
                 >
                   <PlaylistArtwork
-                    trackPath={playlist.track_path}
+                    artPath={playlist.art_path}
                     className="playlist-card-artwork"
                     icon={builtInPlaylistIcon(playlist.id, 32)}
                   />
