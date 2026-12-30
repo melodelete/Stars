@@ -54,6 +54,7 @@ import {
 } from "../lib/libraryTabMotion";
 import { artworkFileUrl } from "../lib/artwork";
 import { ArtworkPreloader } from "../lib/artworkPreload";
+import { useLibraryOptimizationPreferences } from "../lib/libraryOptimizations";
 
 function uniqueValues(values: (string | null | undefined)[]): string[] {
   return [
@@ -1183,10 +1184,16 @@ export function Library() {
 
   // Virtualized track list: only rows inside the scroll window (+ buffer) are
   // mounted, so artwork IPC and DOM work scale with what's visible, not library size.
+  const { preloadArtwork, keepSectionsLoaded } =
+    useLibraryOptimizationPreferences();
   const [artCacheReady, setArtCacheReady] = useState(false);
   const artworkPreloaderRef = useRef<ArtworkPreloader | null>(null);
   useEffect(() => {
-    if (!artCacheReady) return;
+    if (!preloadArtwork || !artCacheReady) {
+      artworkPreloaderRef.current?.dispose();
+      artworkPreloaderRef.current = null;
+      return;
+    }
     const previous = artworkPreloaderRef.current;
     const preloader =
       previous && !previous.isDisposed ? previous : new ArtworkPreloader();
@@ -1209,6 +1216,7 @@ export function Library() {
     favoriteTracks,
     libraryAlbums,
     libraryTracks,
+    preloadArtwork,
     tracks,
   ]);
 
@@ -2205,7 +2213,12 @@ export function Library() {
         <div
           className={`library-surface${viewTransitionsAvailable ? "" : ` library-motion-surface is-${libraryMotion.direction}`}`}
         >
-          {categoryPanels}
+          {keepSectionsLoaded
+            ? categoryPanels
+            : categoryPanels.filter(
+                (_, index) =>
+                  (["genres", "years", "folders"] as const)[index] === libView,
+              )}
 
           <div
             className="library-panel"
@@ -2304,9 +2317,9 @@ export function Library() {
 
           </div>
 
-          {albumPanel}
+          {(keepSectionsLoaded || libView === "albums") && albumPanel}
 
-          {artistPanel}
+          {(keepSectionsLoaded || libView === "artists") && artistPanel}
 
           {!loading &&
             (((libView === "tracks" ||

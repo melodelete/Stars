@@ -15,9 +15,11 @@ import {
   Palette,
   Trash2,
   ShieldCheck,
+  Zap,
 } from "lucide-react";
 import { useStore } from "../store";
 import { pickMusicFolders } from "../lib/folderPicker";
+import { useLibraryOptimizationPreferences } from "../lib/libraryOptimizations";
 import {
   MEDIA_SERVER_LABELS,
   onMediaServerSyncProgress,
@@ -111,6 +113,22 @@ const SETTINGS_SECTIONS = [
       "subsonic",
       "integrity",
       "flac",
+    ],
+  },
+  {
+    id: "optimizations",
+    label: "Optimizations",
+    icon: Zap,
+    keywords: [
+      "performance",
+      "memory",
+      "ram",
+      "preload",
+      "artwork",
+      "album art",
+      "sections",
+      "cache",
+      "instant",
     ],
   },
   {
@@ -1617,6 +1635,66 @@ function PhoneRemoteSection({
   );
 }
 
+function OptimizationsSection({
+  activeSection,
+}: {
+  activeSection: SettingsSectionId;
+}) {
+  const {
+    preloadArtwork,
+    setPreloadArtwork,
+    keepSectionsLoaded,
+    setKeepSectionsLoaded,
+  } = useLibraryOptimizationPreferences();
+  if (activeSection !== "optimizations") return null;
+
+  return (
+    <section className="settings-section">
+      <div className="settings-section-header">
+        <h2 className="settings-section-title">Optimizations</h2>
+        <p className="settings-section-description">
+          Trade extra memory for faster Library browsing. Turn these off to
+          load artwork and sections only when they are opened.
+        </p>
+      </div>
+      <div className="settings-section-content">
+        <div className="settings-field">
+          <span>
+            <div className="settings-field-label">Preload artwork</div>
+            <p className="settings-mode-note">
+              Decode album and artist covers ahead of time while browsing the
+              Library so switching sections is instant. Uses about 130 MB for a
+              340-album library; when off, covers load as sections are shown.
+            </p>
+          </span>
+          <input
+            type="checkbox"
+            checked={preloadArtwork}
+            onChange={(event) => setPreloadArtwork(event.target.checked)}
+            aria-label="Preload library artwork"
+          />
+        </div>
+        <div className="settings-field">
+          <span>
+            <div className="settings-field-label">Keep sections loaded</div>
+            <p className="settings-mode-note">
+              Keep the Tracks, Albums, Artists, Genres, Years, and Folders
+              views mounted in the background for instant switching. When off,
+              only the active section is mounted to save memory.
+            </p>
+          </span>
+          <input
+            type="checkbox"
+            checked={keepSectionsLoaded}
+            onChange={(event) => setKeepSectionsLoaded(event.target.checked)}
+            aria-label="Keep library sections loaded"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ExperimentalSection({
   activeSection,
 }: {
@@ -2033,6 +2111,7 @@ export function Settings() {
             <SleepTimerSection activeSection={activeSection} />
             <AnalyzerSection activeSection={activeSection} />
             <LibrarySection {...sectionProps} />
+            <OptimizationsSection activeSection={activeSection} />
             <MediaServersSection activeSection={activeSection} />
             <DiscordSection activeSection={activeSection} />
             <PhoneRemoteSection activeSection={activeSection} />
