@@ -1,4 +1,6 @@
 
+import { useViewportPresence } from "../../hooks/useViewportPresence";
+
 export function HomeArtwork({
   artworkUrl,
   playlist,
@@ -11,11 +13,14 @@ export function HomeArtwork({
   isAlbumCard?: boolean;
 }) {
 
+  const [imageRef, present] = useViewportPresence<HTMLImageElement>(300);
+
   if (artworkUrl) {
     return (
       <img
+        ref={imageRef}
         className="home-media-artwork"
-        src={artworkUrl}
+        src={present ? artworkUrl : undefined}
         alt=""
         loading="lazy"
         decoding="async"

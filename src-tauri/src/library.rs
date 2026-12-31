@@ -24,8 +24,12 @@ use crate::tags::{TagMetadataEdit, TrackMeta, read_tags, write_tags};
 const EXTENSIONS: &[&str] = &["mp3", "flac", "ogg", "opus", "m4a", "aac", "wav"];
 const TRACK_METADATA_VERSION: i64 = 3;
 const ART_CACHE_MAX_EDGE: u32 = 320;
+const ART_MEDIUM_MAX_EDGE: u32 = 256;
+const ART_THUMB_MAX_EDGE: u32 = 160;
 pub(crate) const ART_CACHE_VERSION: &str = "320";
 const ART_CACHE_MIGRATED_KEY: &str = "art_cache_migrated_version";
+const ART_THUMB_MIGRATED_KEY: &str = "art_thumb_cache_migrated_v1";
+const ART_MEDIUM_MIGRATED_KEY: &str = "art_medium_cache_migrated_v1";
 const LISTENING_GENERATION_KEY: &str = "listening_history_generation_v1";
 const LISTENING_STARTED_AT_KEY: &str = "listening_history_started_at_v1";
 const RECENT_PLAY_MIN_SECONDS: f64 = 15.0;
@@ -3033,15 +3037,17 @@ fn original_art_extension(mime: &str) -> &'static str {
     }
 }
 
-/// Decode an embedded cover once and re-encode it as a small thumbnail. Keeping
-/// this at 512px means the WebView decodes ~1 MB per cover.
-fn resized_art_bytes(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+/// Decode an embedded cover once and re-encode it as a small cached image.
+fn resized_art_bytes_with_edge(
+    data: &[u8],
+    max_edge: u32,
+) -> Option<(Vec<u8>, &'static str)> {
     let image = image::load_from_memory(data).ok()?;
     let (width, height) = (image.width(), image.height());
     if width == 0 || height == 0 {
         return None;
     }
-    let scale = (ART_CACHE_MAX_EDGE as f32 / width.max(height) as f32).min(1.0);
+    let scale = (max_edge as f32 / width.max(height) as f32).min(1.0);
     let target_width = ((width as f32 * scale).round() as u32).max(1);
     let target_height = ((height as f32 * scale).round() as u32).max(1);
     let resized = if scale < 1.0 {
@@ -3071,6 +3077,55 @@ fn resized_art_bytes(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
     }
 }
 
+fn resized_art_bytes(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+    resized_art_bytes_with_edge(data, ART_CACHE_MAX_EDGE)
+}
+
+fn art_variant_path(
+    art_path: &std::path::Path,
+    suffix: &str,
+) -> Option<std::path::PathBuf> {
+    let stem = art_path.file_stem()?.to_str()?;
+    let extension = art_path.extension()?.to_str()?;
+    Some(art_path.with_file_name(format!("{stem}-{suffix}.{extension}")))
+}
+
+fn art_thumbnail_path(art_path: &std::path::Path) -> Option<std::path::PathBuf> {
+    art_variant_path(art_path, "t")
+}
+
+fn art_medium_path(art_path: &std::path::Path) -> Option<std::path::PathBuf> {
+    art_variant_path(art_path, "m")
+}
+
+fn ensure_art_variant(
+    art_path: &std::path::Path,
+    max_edge: u32,
+    suffix: &str,
+) -> bool {
+    let Some(variant_path) = art_variant_path(art_path, suffix) else {
+        return false;
+    };
+    if variant_path.is_file() {
+        return false;
+    }
+    let Ok(data) = fs::read(art_path) else {
+        return false;
+    };
+    let Some((payload, _)) = resized_art_bytes_with_edge(&data, max_edge) else {
+        return false;
+    };
+    fs::write(&variant_path, payload).is_ok()
+}
+
+fn ensure_art_thumbnail(art_path: &std::path::Path) -> bool {
+    ensure_art_variant(art_path, ART_THUMB_MAX_EDGE, "t")
+}
+
+fn ensure_art_medium(art_path: &std::path::Path) -> bool {
+    ensure_art_variant(art_path, ART_MEDIUM_MAX_EDGE, "m")
+}
+
 pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Result<Option<String>> {
     let art_dir = crate::app_paths::cache_dir().join("art");
     fs::create_dir_all(&art_dir)?;
@@ -3091,6 +3146,24 @@ pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Resul
     let out = art_dir.join(format!("{hash}-{ART_CACHE_VERSION}.{ext}"));
     if !out.exists() {
         fs::write(&out, payload)?;
+    }
+    if let Some(thumb_path) = art_thumbnail_path(&out) {
+        if !thumb_path.exists() {
+            if let Some((thumb_payload, _)) =
+                resized_art_bytes_with_edge(data, ART_THUMB_MAX_EDGE)
+            {
+                fs::write(&thumb_path, thumb_payload)?;
+            }
+        }
+    }
+    if let Some(medium_path) = art_medium_path(&out) {
+        if !medium_path.exists() {
+            if let Some((medium_payload, _)) =
+                resized_art_bytes_with_edge(data, ART_MEDIUM_MAX_EDGE)
+            {
+                fs::write(&medium_path, medium_payload)?;
+            }
+        }
     }
     Ok(Some(out.to_string_lossy().to_string()))
 }
@@ -3120,62 +3193,125 @@ impl LibraryDb {
     pub fn art_cache_migration_pending(&self) -> anyhow::Result<bool> {
         let version = ART_CACHE_VERSION.parse::<i64>()?;
         let conn = self.conn.lock().unwrap();
-        Ok(meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? < version)
+        Ok(meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? < version
+            || meta_i64(&conn, ART_THUMB_MIGRATED_KEY, 0)? < 1
+            || meta_i64(&conn, ART_MEDIUM_MIGRATED_KEY, 0)? < 1)
     }
 
     pub fn migrate_art_cache(&self) -> anyhow::Result<usize> {
         let version = ART_CACHE_VERSION.parse::<i64>()?;
         let version_pattern = format!("%-{}.%", ART_CACHE_VERSION);
-        let rows: Vec<(String, String)> = {
+        let (rows, version_done, thumbs_done, mediums_done): (
+            Vec<(String, String)>,
+            bool,
+            bool,
+            bool,
+        ) = {
             let conn = self.conn.lock().unwrap();
-            if meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? >= version {
+            let version_done = meta_i64(&conn, ART_CACHE_MIGRATED_KEY, 0)? >= version;
+            let thumbs_done = meta_i64(&conn, ART_THUMB_MIGRATED_KEY, 0)? >= 1;
+            let mediums_done = meta_i64(&conn, ART_MEDIUM_MIGRATED_KEY, 0)? >= 1;
+            if version_done && thumbs_done && mediums_done {
                 return Ok(0);
             }
-            let mut stmt = conn.prepare(
-                "SELECT path, art_path FROM tracks
-                 WHERE art_path IS NOT NULL AND art_path != ''
-                   AND art_path NOT LIKE ?1",
-            )?;
-            let mapped = stmt.query_map(params![version_pattern], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })?;
-            mapped.collect::<rusqlite::Result<Vec<_>>>()?
+            let rows = if version_done {
+                Vec::new()
+            } else {
+                let mut stmt = conn.prepare(
+                    "SELECT path, art_path FROM tracks
+                     WHERE art_path IS NOT NULL AND art_path != ''
+                       AND art_path NOT LIKE ?1",
+                )?;
+                let mapped = stmt.query_map(params![version_pattern], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })?;
+                mapped.collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            (rows, version_done, thumbs_done, mediums_done)
         };
         let mut updates: Vec<(String, String)> = Vec::new();
+        let mut upgraded_by_old: std::collections::HashMap<String, Option<String>> =
+            std::collections::HashMap::new();
         for (track_path, old_art_path) in rows {
             if is_remote_track_path(&track_path) {
                 continue;
             }
-            let old_path = std::path::Path::new(&old_art_path);
-            let upgraded = fs::read(old_path)
-                .ok()
-                .and_then(|bytes| {
-                    write_art_cache(&track_path, migration_art_mime(old_path), &bytes)
-                        .ok()
-                        .flatten()
-                })
-                .or_else(|| {
-                    self.refresh_art_cache(&track_path)
-                        .ok()
-                        .flatten()
-                });
+            let upgraded = if let Some(cached) = upgraded_by_old.get(&old_art_path) {
+                cached.clone()
+            } else {
+                let old_path = std::path::Path::new(&old_art_path);
+                let upgraded = fs::read(old_path)
+                    .ok()
+                    .and_then(|bytes| {
+                        write_art_cache(&track_path, migration_art_mime(old_path), &bytes)
+                            .ok()
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        self.refresh_art_cache(&track_path)
+                            .ok()
+                            .flatten()
+                    });
+                upgraded_by_old.insert(old_art_path.clone(), upgraded.clone());
+                upgraded
+            };
             if let Some(new_path) = upgraded {
                 if new_path != old_art_path {
                     updates.push((track_path, new_path));
                 }
             }
         }
-        let mut conn = self.conn.lock().unwrap();
-        let tx = conn.transaction()?;
-        if !updates.is_empty() {
-            let mut stmt = tx.prepare("UPDATE tracks SET art_path = ?1 WHERE path = ?2")?;
-            for (track_path, new_path) in &updates {
-                stmt.execute(params![new_path, track_path])?;
+        if !updates.is_empty() || !version_done {
+            let mut conn = self.conn.lock().unwrap();
+            let tx = conn.transaction()?;
+            if !updates.is_empty() {
+                let mut stmt = tx.prepare("UPDATE tracks SET art_path = ?1 WHERE path = ?2")?;
+                for (track_path, new_path) in &updates {
+                    stmt.execute(params![new_path, track_path])?;
+                }
             }
+            set_meta_i64(&tx, ART_CACHE_MIGRATED_KEY, version)?;
+            tx.commit()?;
         }
-        set_meta_i64(&tx, ART_CACHE_MIGRATED_KEY, version)?;
-        tx.commit()?;
-        Ok(updates.len())
+        let mut variants_created = 0usize;
+        if !thumbs_done || !mediums_done {
+            let art_paths: Vec<String> = {
+                let conn = self.conn.lock().unwrap();
+                let mut stmt = conn.prepare(
+                    "SELECT DISTINCT art_path FROM tracks
+                     WHERE art_path IS NOT NULL AND art_path != ''",
+                )?;
+                let mapped = stmt.query_map([], |row| row.get::<_, String>(0))?;
+                mapped.collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            let art_dir = crate::app_paths::cache_dir().join("art");
+            for art_path in art_paths {
+                let path = std::path::Path::new(&art_path);
+                if path.parent() != Some(art_dir.as_path()) {
+                    continue;
+                }
+                if !thumbs_done && ensure_art_thumbnail(path) {
+                    variants_created += 1;
+                }
+                if !mediums_done && ensure_art_medium(path) {
+                    variants_created += 1;
+                }
+            }
+            let mut conn = self.conn.lock().unwrap();
+            let tx = conn.transaction()?;
+            if !thumbs_done {
+                set_meta_i64(&tx, ART_THUMB_MIGRATED_KEY, 1)?;
+            }
+            if !mediums_done {
+                set_meta_i64(&tx, ART_MEDIUM_MIGRATED_KEY, 1)?;
+            }
+            tx.commit()?;
+        }
+        if version_done {
+            Ok(variants_created)
+        } else {
+            Ok(updates.len())
+        }
     }
 
     pub fn media_servers(&self) -> anyhow::Result<Vec<MediaServerInfo>> {
@@ -4464,8 +4600,20 @@ mod tests {
         assert_eq!(art_paths[0], art_paths[1]);
         assert!(art_paths[0].contains("-320.jpg"));
         assert!(std::path::Path::new(&art_paths[0]).is_file());
+        let thumb_path = art_thumbnail_path(std::path::Path::new(&art_paths[0]))
+            .expect("thumbnail path");
+        assert!(thumb_path.is_file());
+        let thumb = image::open(&thumb_path)?;
+        assert!(thumb.width().max(thumb.height()) <= ART_THUMB_MAX_EDGE);
+        let medium_path = art_medium_path(std::path::Path::new(&art_paths[0]))
+            .expect("medium path");
+        assert!(medium_path.is_file());
+        let medium = image::open(&medium_path)?;
+        assert!(medium.width().max(medium.height()) <= ART_MEDIUM_MAX_EDGE);
 
         let _ = fs::remove_file(&art_paths[0]);
+        let _ = fs::remove_file(&thumb_path);
+        let _ = fs::remove_file(&medium_path);
         let _ = fs::remove_file(&old_art);
         drop(db);
         for suffix in ["", "-wal", "-shm"] {

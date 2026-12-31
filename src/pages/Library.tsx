@@ -51,7 +51,13 @@ import {
   resolveLibraryTabTransitionDirection,
 } from "../lib/libraryTabMotion";
 import { useViewportPresence } from "../hooks/useViewportPresence";
-import { artworkFileUrl } from "../lib/artwork";
+import { useArtworkImageSrc } from "../hooks/useArtworkImageSrc";
+import {
+  artworkFileUrl,
+  artworkMediumFileUrl,
+  artworkThumbFileUrl,
+  artworkThumbPath,
+} from "../lib/artwork";
 
 function uniqueValues(values: (string | null | undefined)[]): string[] {
   return [
@@ -117,36 +123,127 @@ function resizeArtistImage(file: File, maxSize = 512): Promise<string> {
   });
 }
 
+const VIRTUAL_GRID_MIN_CARD = 138;
+const VIRTUAL_GRID_GAP = 10;
+const VIRTUAL_GRID_PADDING = 14;
+const VIRTUAL_GRID_OVERSCAN_ROWS = 2;
+
+function VirtualGrid({
+  className,
+  items,
+  containerWidth,
+  scrollTop,
+  viewportHeight,
+}: {
+  className: string;
+  items: ReactNode[];
+  containerWidth: number;
+  scrollTop: number;
+  viewportHeight: number;
+}) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [chromeHeight, setChromeHeight] = useState<number | null>(null);
+  const innerWidth = Math.max(
+    0,
+    containerWidth - VIRTUAL_GRID_PADDING * 2,
+  );
+  const columns = Math.max(
+    1,
+    Math.floor(
+      (innerWidth + VIRTUAL_GRID_GAP) /
+        (VIRTUAL_GRID_MIN_CARD + VIRTUAL_GRID_GAP),
+    ),
+  );
+  const cardWidth =
+    innerWidth > 0
+      ? (innerWidth - VIRTUAL_GRID_GAP * (columns - 1)) / columns
+      : VIRTUAL_GRID_MIN_CARD;
+  const rowHeight = cardWidth + (chromeHeight ?? 48);
+  const rowStride = rowHeight + VIRTUAL_GRID_GAP;
+  const totalRows = Math.ceil(items.length / columns);
+  const startRow = Math.max(
+    0,
+    Math.floor(scrollTop / rowStride) - VIRTUAL_GRID_OVERSCAN_ROWS,
+  );
+  const endRow = Math.min(
+    totalRows,
+    Math.ceil((scrollTop + Math.max(viewportHeight, 1)) / rowStride) +
+      VIRTUAL_GRID_OVERSCAN_ROWS,
+  );
+  const startIndex = Math.min(items.length, startRow * columns);
+  const endIndex = Math.min(items.length, endRow * columns);
+
+  useLayoutEffect(() => {
+    if (containerWidth <= 0) return;
+    const card = gridRef.current?.querySelector<HTMLElement>(".album-card");
+    if (!card) return;
+    const measuredChrome = card.getBoundingClientRect().height - cardWidth;
+    if (
+      Number.isFinite(measuredChrome) &&
+      measuredChrome > 0 &&
+      (chromeHeight === null || Math.abs(measuredChrome - chromeHeight) > 0.5)
+    ) {
+      setChromeHeight(measuredChrome);
+    }
+  }, [cardWidth, chromeHeight, containerWidth, endIndex, startIndex]);
+
+  if (containerWidth <= 0) {
+    return <div className={className} ref={gridRef} />;
+  }
+
+  return (
+    <div
+      className={className}
+      ref={gridRef}
+      style={{
+        paddingTop:
+          VIRTUAL_GRID_PADDING + startRow * rowStride,
+        paddingBottom:
+          VIRTUAL_GRID_PADDING + (totalRows - endRow) * rowStride,
+      }}
+    >
+      {items.slice(startIndex, endIndex)}
+    </div>
+  );
+}
+
 function LazyCover({
   src,
+  mediumSrc,
   alt = "",
   className,
   fallback,
 }: {
   src?: string;
+  mediumSrc?: string;
   alt?: string;
   className: string;
   fallback: ReactNode;
 }) {
   const [coverRef, present] = useViewportPresence<HTMLDivElement>();
+  const { src: resolvedSrc, onError } = useArtworkImageSrc(src, mediumSrc);
   return (
     <div className="lazy-cover" ref={coverRef}>
       {fallback}
-      {src && present && (
+      {resolvedSrc && present && (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
           className={`${className} lazy-cover-image`}
           loading="lazy"
           decoding="async"
+          onError={onError}
         />
       )}
     </div>
   );
 }
 
-function CategoryArtwork({ src }: { src: string }) {
+function CategoryArtwork({ path }: { path: string }) {
   const [imageRef, present] = useViewportPresence<HTMLImageElement>();
+  const fullSrc = artworkFileUrl(path);
+  const thumbSrc = artworkThumbFileUrl(path);
+  const { src, onError } = useArtworkImageSrc(fullSrc, thumbSrc);
   return (
     <img
       ref={imageRef}
@@ -154,6 +251,7 @@ function CategoryArtwork({ src }: { src: string }) {
       alt=""
       loading="lazy"
       decoding="async"
+      onError={onError}
     />
   );
 }
@@ -315,6 +413,7 @@ export function Library() {
   const detailHeaderRef = useRef<HTMLElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [detailCollapsed, setDetailCollapsed] = useState(false);
   const [libraryMotion, setLibraryMotion] = useState<{
     token: number;
@@ -343,9 +442,17 @@ export function Library() {
     sortDirection: typeof sortDirection;
   } | null>(null);
 
-  useEffect(() => {
-    if (trackListRef.current)
-      setContainerHeight(trackListRef.current.clientHeight);
+  useLayoutEffect(() => {
+    const container = trackListRef.current;
+    if (!container) return;
+    const measure = () => {
+      setContainerHeight(container.clientHeight);
+      setContainerWidth(container.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -917,8 +1024,10 @@ export function Library() {
           buckets.set(key, entry);
         }
         entry.count += 1;
-        const artUrl = artworkFileUrl(track.art_path);
-        if (!artUrl || view === "folders") continue;
+        const artPath = artworkThumbPath(track.art_path)
+          ? track.art_path
+          : null;
+        if (!artPath || view === "folders") continue;
         if (view === "years") {
           const albumKey = `${track.album ?? ""}\u0000${track.album_artist ?? ""}`;
           if (
@@ -927,10 +1036,10 @@ export function Library() {
             !entry.albums.has(albumKey)
           ) {
             entry.albums.add(albumKey);
-            entry.artworks.push(artUrl);
+            entry.artworks.push(artPath);
           }
         } else if (entry.artworks.length === 0) {
-          entry.artworks.push(artUrl);
+          entry.artworks.push(artPath);
         }
       }
       const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -1294,8 +1403,8 @@ export function Library() {
                       }`}
                       aria-hidden="true"
                     >
-                      {artworks.map((artUrl) => (
-                        <CategoryArtwork key={artUrl} src={artUrl} />
+                      {artworks.map((artPath) => (
+                        <CategoryArtwork key={artPath} path={artPath} />
                       ))}
                     </span>
                   )}
@@ -1337,9 +1446,15 @@ export function Library() {
             )}
 
           {shownAlbums.length > 0 && (
-            <div className="album-grid">
-              {shownAlbums.map((album) => {
+            <VirtualGrid
+              className="album-grid"
+              containerWidth={containerWidth}
+              scrollTop={scrollTop}
+              viewportHeight={containerHeight}
+              items={shownAlbums.map((album) => {
                 const artUrl = artworkFileUrl(album.art_path) ?? undefined;
+                const artMediumUrl =
+                  artworkMediumFileUrl(album.art_path) ?? undefined;
                 return (
                   <div
                     key={album.id}
@@ -1372,6 +1487,7 @@ export function Library() {
                   >
                     <LazyCover
                       src={artUrl}
+                      mediumSrc={artMediumUrl}
                       className="album-art"
                       fallback={
                         <div
@@ -1416,7 +1532,7 @@ export function Library() {
                   </div>
                 );
               })}
-            </div>
+            />
           )}
 
           </div>
@@ -1429,6 +1545,9 @@ export function Library() {
       libraryAlbumsLoading,
       shownAlbums,
       sourceFilter,
+      containerHeight,
+      containerWidth,
+      scrollTop,
     ],
   );
 
@@ -1439,12 +1558,20 @@ export function Library() {
             hidden={detail !== null || libView !== "artists"}
           >
           {shownArtists.length > 0 && (
-            <div className="album-grid artist-grid">
-              {shownArtists.map((artist) => {
+            <VirtualGrid
+              className="album-grid artist-grid"
+              containerWidth={containerWidth}
+              scrollTop={scrollTop}
+              viewportHeight={containerHeight}
+              items={shownArtists.map((artist) => {
                 const artUrl =
                   artistArtOverrides[artist.name] ||
                   artworkFileUrl(artist.art_path) ||
                   undefined;
+                const artMediumUrl =
+                  !artistArtOverrides[artist.name]
+                    ? artworkMediumFileUrl(artist.art_path) ?? undefined
+                    : undefined;
                 return (
                   <div
                     key={artist.name}
@@ -1476,6 +1603,7 @@ export function Library() {
                   >
                     <LazyCover
                       src={artUrl}
+                      mediumSrc={artMediumUrl}
                       className="album-art"
                       fallback={
                         <div
@@ -1512,7 +1640,7 @@ export function Library() {
                   </div>
                 );
               })}
-            </div>
+            />
           )}
 
           </div>
@@ -1524,6 +1652,9 @@ export function Library() {
       libView,
       shownArtists,
       sourceFilter,
+      containerHeight,
+      containerWidth,
+      scrollTop,
     ],
   );
 

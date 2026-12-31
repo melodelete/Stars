@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   BrowserRouter,
   Routes,
@@ -33,13 +40,26 @@ import {
   onScanProgress,
   FAVORITES_PLAYLIST_ID,
 } from "./lib/api";
-import { Library } from "./pages/Library";
-import { Settings } from "./pages/Settings";
 import { Home } from "./pages/Home";
-import { Playlists } from "./pages/Playlists";
-import { Stats } from "./pages/Stats";
-import { Equalizer } from "./pages/Equalizer";
-import { Graph } from "./pages/Graph";
+
+const Library = lazy(() =>
+  import("./pages/Library").then((module) => ({ default: module.Library })),
+);
+const Settings = lazy(() =>
+  import("./pages/Settings").then((module) => ({ default: module.Settings })),
+);
+const Playlists = lazy(() =>
+  import("./pages/Playlists").then((module) => ({ default: module.Playlists })),
+);
+const Stats = lazy(() =>
+  import("./pages/Stats").then((module) => ({ default: module.Stats })),
+);
+const Equalizer = lazy(() =>
+  import("./pages/Equalizer").then((module) => ({ default: module.Equalizer })),
+);
+const Graph = lazy(() =>
+  import("./pages/Graph").then((module) => ({ default: module.Graph })),
+);
 import { useGraphStore } from "./stores/graphStore";
 import { AnalyzerRack } from "./components/analyzer/AnalyzerRack";
 import { ScopePopout } from "./components/analyzer/ScopePopout";
@@ -57,10 +77,11 @@ import { usePhoneRemoteCommands } from "./hooks/usePhoneRemoteCommands";
 import { useMediaSession } from "./hooks/useMediaSession";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAnimatedAppNavigate } from "./hooks/useAnimatedAppNavigate";
-import { artworkFileUrl } from "./lib/artwork";
+import { artworkFileUrl, artworkThumbFileUrl } from "./lib/artwork";
 import { useListeningHistory } from "./hooks/useListeningHistory";
 import { useVisualizerFrames } from "./hooks/useVisualizerFrames";
 import { useMiniPlayerHost } from "./hooks/useMiniPlayerHost";
+import { useArtworkImageSrc } from "./hooks/useArtworkImageSrc";
 import { useVisualizerStore } from "./stores/visualizerStore";
 import { useFullscreenStore } from "./stores/useFullscreenStore";
 import { useIntegrityStore } from "./stores/integrityStore";
@@ -85,6 +106,22 @@ async function runWindowCommand(
   } catch (error) {
     console.error("Window command failed", error);
   }
+}
+
+function SidebarPlaylistArtwork({ artPath }: { artPath: string }) {
+  const artwork = artworkFileUrl(artPath);
+  const artworkThumb = artworkThumbFileUrl(artPath);
+  const { src, onError } = useArtworkImageSrc(artwork, artworkThumb);
+  return (
+    <img
+      className="sidebar-playlist-art"
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={onError}
+    />
+  );
 }
 
 function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
@@ -169,13 +206,7 @@ function SidebarPlaylistLinks({ disabled }: { disabled: boolean }) {
             aria-disabled={disabled}
           >
             {link.artPath ? (
-              <img
-                className="sidebar-playlist-art"
-                src={artworkFileUrl(link.artPath) ?? undefined}
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
+              <SidebarPlaylistArtwork artPath={link.artPath} />
             ) : (
               link.icon
             )}
@@ -561,15 +592,17 @@ function MainApp() {
                 </div>
               )}
               <div className="route-content app-view-transition-surface">
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/library" element={<Library />} />
-                  <Route path="/settings" element={<Settings />} />
-                  <Route path="/playlists" element={<Playlists />} />
-                  <Route path="/eq" element={<Equalizer />} />
-                  <Route path="/stats" element={<Stats />} />
-                  <Route path="/graph" element={<Graph />} />
-                </Routes>
+                <Suspense fallback={null}>
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/library" element={<Library />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/playlists" element={<Playlists />} />
+                    <Route path="/eq" element={<Equalizer />} />
+                    <Route path="/stats" element={<Stats />} />
+                    <Route path="/graph" element={<Graph />} />
+                  </Routes>
+                </Suspense>
               </div>
             </main>
 

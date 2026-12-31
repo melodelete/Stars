@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { artworkFileUrl } from "../lib/artwork";
+import { artworkFileUrl, artworkThumbFileUrl } from "../lib/artwork";
 import {
   ListMusic,
   Plus,
@@ -37,6 +38,7 @@ import { TrackRow } from "../components/TrackRow";
 import { DynamicPlaylistEditor } from "../components/playlists/DynamicPlaylistEditor";
 import { usePresence } from "../hooks/usePresence";
 import { runViewTransition } from "../lib/viewTransitions";
+import { useArtworkImageSrc } from "../hooks/useArtworkImageSrc";
 import {
   parseDynamicRules,
   serializeDynamicRules,
@@ -253,24 +255,90 @@ function formatDuration(seconds: number | null): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function VirtualPlaylistRows({
+  rows,
+  scrollTop,
+  viewportHeight,
+}: {
+  rows: ReactNode[];
+  scrollTop: number;
+  viewportHeight: number;
+}) {
+  const rowHeightRef = useRef(52);
+  const [rowHeight, setRowHeight] = useState(52);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (rows.length <= 80) return;
+    const row = wrapRef.current?.querySelector<HTMLElement>(
+      ".playlist-track-row",
+    );
+    if (!row) return;
+    const measured = row.getBoundingClientRect().height;
+    if (
+      Number.isFinite(measured) &&
+      measured > 0 &&
+      Math.abs(measured - rowHeightRef.current) > 0.5
+    ) {
+      rowHeightRef.current = measured;
+      setRowHeight(measured);
+    }
+  }, [rows.length, rowHeight, scrollTop]);
+
+  if (rows.length <= 80) {
+    return <div ref={wrapRef}>{rows}</div>;
+  }
+
+  const overscan = 5;
+  const start = Math.max(
+    0,
+    Math.floor(scrollTop / rowHeight) - overscan,
+  );
+  const end = Math.min(
+    rows.length,
+    Math.ceil((scrollTop + Math.max(viewportHeight, 1)) / rowHeight) +
+      overscan,
+  );
+
+  return (
+    <div ref={wrapRef}>
+      {start > 0 && (
+        <div aria-hidden="true" style={{ height: start * rowHeight }} />
+      )}
+      {rows.slice(start, end)}
+      {end < rows.length && (
+        <div
+          aria-hidden="true"
+          style={{ height: (rows.length - end) * rowHeight }}
+        />
+      )}
+    </div>
+  );
+}
+
 function PlaylistArtwork({
   artPath,
   className,
   icon,
+  useThumb = false,
 }: {
   artPath: string | null;
   className: string;
   icon: ReactNode;
+  useThumb?: boolean;
 }) {
   const artwork = artworkFileUrl(artPath);
-  if (artwork) {
+  const artworkThumb = useThumb ? artworkThumbFileUrl(artPath) : null;
+  const { src, onError } = useArtworkImageSrc(artwork, artworkThumb);
+  if (src) {
     return (
       <img
         className={`${className} is-image`}
-        src={artwork}
+        src={src}
         alt=""
         loading="lazy"
         decoding="async"
+        onError={onError}
       />
     );
   }
@@ -326,6 +394,9 @@ export function Playlists() {
   );
   const [playlistSearchQuery, setPlaylistSearchQuery] = useState("");
   const [trackSearchQuery, setTrackSearchQuery] = useState("");
+  const trackListRef = useRef<HTMLDivElement>(null);
+  const [trackScrollTop, setTrackScrollTop] = useState(0);
+  const [trackViewportHeight, setTrackViewportHeight] = useState(0);
   const [sortState, setSortState] = usePersistedUiState<SortState>(
     "stars-playlist-sort-v1",
     null,
@@ -646,6 +717,16 @@ export function Playlists() {
       // This would need the track ID
     }
   };
+
+  useLayoutEffect(() => {
+    const container = trackListRef.current;
+    if (!container) return;
+    const measure = () => setTrackViewportHeight(container.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [selectedPlaylistId]);
 
   const handlePlaylistContentScroll = (event: ReactUIEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
@@ -980,6 +1061,7 @@ export function Playlists() {
                       artPath={playlist.art_path}
                       className="playlist-pinned-art"
                       icon={builtInPlaylistIcon(playlist.id, 20)}
+                      useThumb
                     />
                     <div className="playlist-pinned-copy">
                       <strong>{playlist.name}</strong>
@@ -1217,7 +1299,13 @@ export function Playlists() {
             </div>
           </header>
 
-          <div className="playlist-track-list">
+          <div
+            className="playlist-track-list"
+            ref={trackListRef}
+            onScroll={(event) =>
+              setTrackScrollTop(event.currentTarget.scrollTop)
+            }
+          >
             {filteredTracks.length === 0 ? (
               <div className="playlist-empty-state">
                 <Music2 size={48} />
@@ -1287,7 +1375,10 @@ export function Playlists() {
                       ))}
                   </div>
                 </div>
-                {filteredTracks.map((track, index) => {
+                <VirtualPlaylistRows
+                  scrollTop={trackScrollTop}
+                  viewportHeight={trackViewportHeight}
+                  rows={filteredTracks.map((track, index) => {
                   const isSelected = selectedTrack?.id === track.id;
                   const isPlaying = playingTrackId === track.id;
                   return (
@@ -1369,6 +1460,7 @@ export function Playlists() {
                     </div>
                   );
                 })}
+                />
               </div>
             )}
           </div>

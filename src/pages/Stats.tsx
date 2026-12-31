@@ -7,7 +7,8 @@ import {
 } from "../lib/persistedUiState";
 import { useAudioControls } from "../hooks/useAudioEvents";
 import { usePresence } from "../hooks/usePresence";
-import { artworkFileUrl } from "../lib/artwork";
+import { useArtworkImageSrc } from "../hooks/useArtworkImageSrc";
+import { artworkFileUrl, artworkThumbFileUrl } from "../lib/artwork";
 import {
   libraryAlbumTracks,
   libraryArtistTracks,
@@ -133,10 +134,41 @@ interface RankingCardProps<T> {
   getTitle: (item: T) => string;
   getSubtitle: (item: T) => string;
   getArtwork: (item: T) => string | undefined;
+  getArtworkThumb?: (item: T) => string | undefined;
   getAvailable: (item: T) => boolean;
   getPlays: (item: T) => number;
   getSeconds: (item: T) => number;
   onOpen: (item: T) => void;
+}
+
+function RankingArtwork({
+  src,
+  thumbSrc,
+}: {
+  src: string | undefined;
+  thumbSrc: string | undefined;
+}) {
+  const { src: resolvedSrc, onError } = useArtworkImageSrc(src, thumbSrc);
+  if (!resolvedSrc) {
+    return (
+      <div className="stats-ranking-artwork">
+        <span className="stats-art-empty">
+          <Music2 size={14} />
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="stats-ranking-artwork">
+      <img
+        src={resolvedSrc}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={onError}
+      />
+    </div>
+  );
 }
 
 function RankingCard<T>({
@@ -147,6 +179,7 @@ function RankingCard<T>({
   getTitle,
   getSubtitle,
   getArtwork,
+  getArtworkThumb,
   getAvailable,
   getPlays,
   getSeconds,
@@ -162,6 +195,7 @@ function RankingCard<T>({
           {items.map((item, index) => {
             const available = getAvailable(item);
             const artwork = getArtwork(item);
+            const artworkThumb = getArtworkThumb?.(item);
             return (
               <li key={getKey(item)}>
                 <button
@@ -176,15 +210,7 @@ function RankingCard<T>({
                   }
                 >
                   <span className="stats-ranking-position">{index + 1}</span>
-                  <div className="stats-ranking-artwork">
-                    {artwork ? (
-                      <img src={artwork} alt="" loading="lazy" />
-                    ) : (
-                      <span className="stats-art-empty">
-                        <Music2 size={14} />
-                      </span>
-                    )}
-                  </div>
+                  <RankingArtwork src={artwork} thumbSrc={artworkThumb} />
                   <span className="stats-ranking-copy">
                     <span className="stats-ranking-title">
                       {getTitle(item)}
@@ -475,6 +501,9 @@ export function Stats() {
                   getArtwork={({ track }) =>
                     artworkFileUrl(track.art_path) ?? undefined
                   }
+                  getArtworkThumb={({ track }) =>
+                    artworkThumbFileUrl(track.art_path) ?? undefined
+                  }
                   getAvailable={({ track }) => !!track.path && track.id >= 0}
                   getPlays={({ play_count }) => play_count}
                   getSeconds={({ listened_seconds }) => listened_seconds}
@@ -490,6 +519,9 @@ export function Stats() {
                   getArtwork={(artist) =>
                     artworkFileUrl(artist.art_path) ?? undefined
                   }
+                  getArtworkThumb={(artist) =>
+                    artworkThumbFileUrl(artist.art_path) ?? undefined
+                  }
                   getAvailable={(artist) => artist.available}
                   getPlays={(artist) => artist.play_count}
                   getSeconds={(artist) => artist.listened_seconds}
@@ -504,6 +536,9 @@ export function Stats() {
                   getSubtitle={(album) => album.artist || "Unknown"}
                   getArtwork={(album) =>
                     artworkFileUrl(album.art_path) ?? undefined
+                  }
+                  getArtworkThumb={(album) =>
+                    artworkThumbFileUrl(album.art_path) ?? undefined
                   }
                   getAvailable={(album) => album.available}
                   getPlays={(album) => album.play_count}

@@ -16,6 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatTime } from "../components/ui";
 import { useStore } from "../store";
 import { useViewportPresence } from "../hooks/useViewportPresence";
+import { useArtworkImageSrc } from "../hooks/useArtworkImageSrc";
 import { useAudioControls } from "@/hooks/useAudioEvents";
 import { useAudioStore } from "@/stores/useAudioStore";
 import { useMetadataEditorStore } from "@/stores/metadataEditorStore";
@@ -25,7 +26,7 @@ import {
   trackSourceLabel,
   type Track,
 } from "../lib/api";
-import { artworkFileUrl } from "../lib/artwork";
+import { artworkFileUrl, artworkThumbFileUrl } from "../lib/artwork";
 
 type TrackRowProps = {
   track: Track;
@@ -56,6 +57,9 @@ export function TrackRow({
   const preference = useStore((s) => s.trackPreferences[track.id]);
   const cachedArtUrl = useStore((s) => s.artCache[track.path] ?? null);
   const artUrl = artworkFileUrl(track.art_path) ?? cachedArtUrl;
+  const artThumbUrl = artworkThumbFileUrl(track.art_path);
+  const { src: artworkSrc, onError: handleArtworkError } =
+    useArtworkImageSrc(artUrl, artThumbUrl);
   const setTrackRating = useStore((s) => s.setTrackRating);
   const setTrackFavorite = useStore((s) => s.setTrackFavorite);
   const addTrackToPlaylist = useStore((s) => s.addTrackToPlaylist);
@@ -314,13 +318,14 @@ export function TrackRow({
           <span className="track-art track-art-empty" aria-hidden="true">
             {title.charAt(0).toUpperCase()}
           </span>
-          {artUrl && rowNearViewport && (
+          {artUrl && rowNearViewport && artworkSrc && (
             <img
-              src={artUrl}
+              src={artworkSrc}
               alt=""
               className="track-art track-art-image"
               loading="lazy"
               decoding="async"
+              onError={handleArtworkError}
             />
           )}
         </span>
