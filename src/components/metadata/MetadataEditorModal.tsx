@@ -178,7 +178,10 @@ export function MetadataEditorModal() {
     };
     setBusy(true);
     try {
-      const updated = await libraryUpdateTrackMetadata(activeTrack.path, update);
+      const updated = await libraryUpdateTrackMetadata(
+        activeTrack.path,
+        update,
+      );
       applyMetadataToStores(updated);
       close();
     } catch (reason) {
@@ -209,7 +212,9 @@ export function MetadataEditorModal() {
             <span className="metadata-editor-eyebrow">
               <Music2 size={12} /> METADATA EDITOR
             </span>
-            <h2>{activeTrack.title || activeTrack.path.split(/[\\/]/).pop()}</h2>
+            <h2>
+              {activeTrack.title || activeTrack.path.split(/[\\/]/).pop()}
+            </h2>
             <p title={activeTrack.path}>{activeTrack.path}</p>
           </div>
           <button

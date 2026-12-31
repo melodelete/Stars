@@ -629,7 +629,8 @@ function formatMemory(bytes: number): string {
 }
 
 function formatCpu(percent: number): string {
-  const value = percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent);
+  const value =
+    percent < 10 ? Math.round(percent * 10) / 10 : Math.round(percent);
   return `${value}%`;
 }
 

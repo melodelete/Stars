@@ -21,11 +21,10 @@ pub fn parse_file(path: &Path) -> Result<Vec<PathBuf>> {
         parse_pls(text)
     } else if extension == "m3u" || extension == "m3u8" {
         parse_m3u(text)
-    } else if text.lines().any(|line| {
-        line.trim_start()
-            .to_ascii_lowercase()
-            .starts_with("file")
-    }) {
+    } else if text
+        .lines()
+        .any(|line| line.trim_start().to_ascii_lowercase().starts_with("file"))
+    {
         parse_pls(text)
     } else {
         parse_m3u(text)

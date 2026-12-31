@@ -330,7 +330,11 @@ export const useStore = create<PlayerStore>((set, get) => ({
   fetchArtists: async (limit, force = false) => {
     const key = JSON.stringify(limit ?? null);
     const state = get();
-    if (!force && loadedArtistsKey === key && state.artists === loadedArtistsRef) {
+    if (
+      !force &&
+      loadedArtistsKey === key &&
+      state.artists === loadedArtistsRef
+    ) {
       return;
     }
     if (!force && artistsRequest?.key === key) {

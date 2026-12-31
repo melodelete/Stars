@@ -58,8 +58,10 @@ export function TrackRow({
   const cachedArtUrl = useStore((s) => s.artCache[track.path] ?? null);
   const artUrl = artworkFileUrl(track.art_path) ?? cachedArtUrl;
   const artThumbUrl = artworkThumbFileUrl(track.art_path);
-  const { src: artworkSrc, onError: handleArtworkError } =
-    useArtworkImageSrc(artUrl, artThumbUrl);
+  const { src: artworkSrc, onError: handleArtworkError } = useArtworkImageSrc(
+    artUrl,
+    artThumbUrl,
+  );
   const setTrackRating = useStore((s) => s.setTrackRating);
   const setTrackFavorite = useStore((s) => s.setTrackFavorite);
   const addTrackToPlaylist = useStore((s) => s.addTrackToPlaylist);

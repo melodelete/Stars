@@ -186,7 +186,6 @@ fn exclusive_path_applies_volume_and_limiter() {
     assert!(chunk[0] > 0.89);
 }
 
-
 #[test]
 fn persisted_playback_roundtrips_volume_device_track_and_progress() {
     let unique = std::time::SystemTime::now()

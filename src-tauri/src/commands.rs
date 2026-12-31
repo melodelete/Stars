@@ -47,7 +47,8 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(db: LibraryDb, shared_state: SharedAudioState) -> Self {
-        let phone_remote = crate::network::remote::PhoneRemoteService::new(shared_state.clone(), db.clone());
+        let phone_remote =
+            crate::network::remote::PhoneRemoteService::new(shared_state.clone(), db.clone());
         Self {
             db,
             discord: crate::network::discord::DiscordRpcService::new(shared_state),
@@ -198,10 +199,7 @@ pub fn library_update_track_metadata(
 pub fn library_artist_graph(
     state: State<'_, AppState>,
 ) -> Result<crate::library::ArtistGraphData, String> {
-    state
-        .db
-        .artist_graph()
-        .map_err(|error| error.to_string())
+    state.db.artist_graph().map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -713,9 +711,7 @@ fn app_process_ids(s: &System, root_pid: sysinfo::Pid) -> Vec<sysinfo::Pid> {
             .processes()
             .keys()
             .copied()
-            .filter(|pid| {
-                macos_process::responsible_pid(pid.as_u32()) == Some(root_pid.as_u32())
-            })
+            .filter(|pid| macos_process::responsible_pid(pid.as_u32()) == Some(root_pid.as_u32()))
             .collect();
         if !owned.contains(&root_pid) {
             owned.push(root_pid);
@@ -788,7 +784,10 @@ pub fn app_stats() -> Result<AppStats, String> {
             #[cfg(target_os = "linux")]
             let exe_name = std::fs::read_link(format!("/proc/{}/exe", pid.as_u32()))
                 .ok()
-                .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+                .and_then(|path| {
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                });
             #[cfg(not(target_os = "linux"))]
             let exe_name: Option<String> = None;
 
@@ -860,9 +859,7 @@ pub fn phone_remote_start(
 }
 
 #[tauri::command]
-pub fn phone_remote_stop(
-    state: State<'_, AppState>,
-) -> crate::network::remote::PhoneRemoteStatus {
+pub fn phone_remote_stop(state: State<'_, AppState>) -> crate::network::remote::PhoneRemoteStatus {
     state.phone_remote.stop()
 }
 
@@ -949,12 +946,10 @@ pub async fn media_server_remove(state: State<'_, AppState>, id: i64) -> Result<
 #[tauri::command]
 pub async fn media_server_test(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     let db = state.db.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::network::media_server::test_server(&db, id)
-    })
-    .await
-    .map_err(|error| error.to_string())?
-    .map_err(|error| error.to_string())
+    tauri::async_runtime::spawn_blocking(move || crate::network::media_server::test_server(&db, id))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -966,9 +961,13 @@ pub async fn media_server_sync(
     let db = state.db.clone();
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::network::media_server::sync_server(&db, server_id, &|progress: MediaServerSyncProgress| {
-            let _ = handle.emit("media-server:sync-progress", &progress);
-        })
+        crate::network::media_server::sync_server(
+            &db,
+            server_id,
+            &|progress: MediaServerSyncProgress| {
+                let _ = handle.emit("media-server:sync-progress", &progress);
+            },
+        )
     })
     .await
     .map_err(|error| error.to_string())?

@@ -279,7 +279,12 @@ fn lookup_cover_url(artist: &str, album: &str) -> Option<String> {
         .and_then(|response| {
             let release_id = response["releases"][0]["id"].as_str()?.to_string();
             let cover_url = format!("https://coverartarchive.org/release/{release_id}/front-500");
-            let resolved = client.get(&cover_url).send().ok()?.error_for_status().ok()?;
+            let resolved = client
+                .get(&cover_url)
+                .send()
+                .ok()?
+                .error_for_status()
+                .ok()?;
             Some(resolved.url().to_string())
         });
     if musicbrainz.is_some() {

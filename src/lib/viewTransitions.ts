@@ -36,7 +36,9 @@ function fallbackClassesForScope(scope: string): string[] {
   }
 }
 
-function normalizeFallbackClasses(scopeClassName?: string | string[]): string[] {
+function normalizeFallbackClasses(
+  scopeClassName?: string | string[],
+): string[] {
   if (!scopeClassName) return [];
   const scopes = Array.isArray(scopeClassName)
     ? scopeClassName

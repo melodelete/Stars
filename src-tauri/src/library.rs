@@ -62,7 +62,9 @@ fn is_ignored_graph_artist(name: &str) -> bool {
 /// from a media server and are not present on the local filesystem, so every
 /// local-file-only code path must skip them.
 pub fn is_remote_track_path(path: &str) -> bool {
-    path.starts_with("jellyfin://") || path.starts_with("plex://") || path.starts_with("subsonic://")
+    path.starts_with("jellyfin://")
+        || path.starts_with("plex://")
+        || path.starts_with("subsonic://")
 }
 
 /// Lexically normalize a path so playlist entries and scanned track paths
@@ -738,10 +740,7 @@ impl LibraryDb {
                 [],
             )?;
         }
-        if !playlist_columns
-            .iter()
-            .any(|name| name == "rules_json")
-        {
+        if !playlist_columns.iter().any(|name| name == "rules_json") {
             conn.execute("ALTER TABLE playlists ADD COLUMN rules_json TEXT", [])?;
         }
         Ok(Self {
@@ -1036,7 +1035,9 @@ impl LibraryDb {
                 continue;
             }
             for (key, name) in &participants {
-                let node = nodes.entry(key.clone()).or_insert_with(|| (name.clone(), 0));
+                let node = nodes
+                    .entry(key.clone())
+                    .or_insert_with(|| (name.clone(), 0));
                 node.1 += 1;
             }
             participants.sort_by(|a, b| a.0.cmp(&b.0));
@@ -1060,10 +1061,7 @@ impl LibraryDb {
                         .entry((source, target))
                         .or_insert_with(|| (0, Vec::new()));
                     edge.0 += 1;
-                    if !sample.is_empty()
-                        && edge.1.len() < 3
-                        && !edge.1.contains(&sample)
-                    {
+                    if !sample.is_empty() && edge.1.len() < 3 && !edge.1.contains(&sample) {
                         edge.1.push(sample.clone());
                     }
                 }
@@ -1073,13 +1071,11 @@ impl LibraryDb {
         let mut node_list = linked
             .into_iter()
             .filter_map(|key| {
-                nodes
-                    .get(&key)
-                    .map(|(name, track_count)| ArtistGraphNode {
-                        key,
-                        name: name.clone(),
-                        track_count: *track_count,
-                    })
+                nodes.get(&key).map(|(name, track_count)| ArtistGraphNode {
+                    key,
+                    name: name.clone(),
+                    track_count: *track_count,
+                })
             })
             .collect::<Vec<_>>();
         node_list.sort_by(|a, b| {
@@ -1272,12 +1268,7 @@ impl LibraryDb {
         Ok(rows)
     }
 
-    pub fn add_phone_remote_device(
-        &self,
-        id: &str,
-        name: &str,
-        token: &str,
-    ) -> anyhow::Result<()> {
+    pub fn add_phone_remote_device(&self, id: &str, name: &str, token: &str) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
         let now = Utc::now().to_rfc3339();
         conn.execute(
@@ -1290,7 +1281,10 @@ impl LibraryDb {
 
     pub fn remove_phone_remote_device(&self, id: &str) -> anyhow::Result<()> {
         let conn = self.conn.lock().unwrap();
-        conn.execute("DELETE FROM phone_remote_devices WHERE id = ?1", params![id])?;
+        conn.execute(
+            "DELETE FROM phone_remote_devices WHERE id = ?1",
+            params![id],
+        )?;
         Ok(())
     }
 
@@ -1416,11 +1410,7 @@ impl LibraryDb {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn create_dynamic_playlist(
-        &self,
-        name: &str,
-        rules_json: &str,
-    ) -> anyhow::Result<i64> {
+    pub fn create_dynamic_playlist(&self, name: &str, rules_json: &str) -> anyhow::Result<i64> {
         let name = name.trim();
         anyhow::ensure!(!name.is_empty(), "playlist name cannot be empty");
         anyhow::ensure!(
@@ -1642,7 +1632,10 @@ impl LibraryDb {
                 let (id, path) = row?;
                 let normalized = normalize_track_path(Path::new(&path));
                 exact.entry(normalized.clone()).or_insert(id);
-                folded.entry(normalized.to_lowercase()).or_default().push(id);
+                folded
+                    .entry(normalized.to_lowercase())
+                    .or_default()
+                    .push(id);
             }
             (exact, folded)
         };
@@ -2584,9 +2577,8 @@ fn dynamic_playlist_tracks_on(
                         } else {
                             "<>"
                         };
-                        conditions.push(format!(
-                            "LOWER(COALESCE({expression}, '')) {comparison} ?"
-                        ));
+                        conditions
+                            .push(format!("LOWER(COALESCE({expression}, '')) {comparison} ?"));
                         params.push(rusqlite::types::Value::Text(value));
                     }
                 }
@@ -2617,10 +2609,7 @@ fn dynamic_playlist_tracks_on(
             } => {
                 let expression = match field {
                     DynamicExactField::Favorite => {
-                        format!(
-                            "COALESCE(p.favorite, 0) = {}",
-                            if *value { 1 } else { 0 }
-                        )
+                        format!("COALESCE(p.favorite, 0) = {}", if *value { 1 } else { 0 })
                     }
                     DynamicExactField::Rated => {
                         if *value {
@@ -2667,7 +2656,11 @@ fn dynamic_playlist_tracks_on(
     } else {
         String::new()
     };
-    let limit_clause = if rules.limit.is_some() { " LIMIT ?" } else { "" };
+    let limit_clause = if rules.limit.is_some() {
+        " LIMIT ?"
+    } else {
+        ""
+    };
     if let Some(limit) = rules.limit {
         params.push(rusqlite::types::Value::Integer(limit as i64));
     }
@@ -3038,10 +3031,7 @@ fn original_art_extension(mime: &str) -> &'static str {
 }
 
 /// Decode an embedded cover once and re-encode it as a small cached image.
-fn resized_art_bytes_with_edge(
-    data: &[u8],
-    max_edge: u32,
-) -> Option<(Vec<u8>, &'static str)> {
+fn resized_art_bytes_with_edge(data: &[u8], max_edge: u32) -> Option<(Vec<u8>, &'static str)> {
     let image = image::load_from_memory(data).ok()?;
     let (width, height) = (image.width(), image.height());
     if width == 0 || height == 0 {
@@ -3081,10 +3071,7 @@ fn resized_art_bytes(data: &[u8]) -> Option<(Vec<u8>, &'static str)> {
     resized_art_bytes_with_edge(data, ART_CACHE_MAX_EDGE)
 }
 
-fn art_variant_path(
-    art_path: &std::path::Path,
-    suffix: &str,
-) -> Option<std::path::PathBuf> {
+fn art_variant_path(art_path: &std::path::Path, suffix: &str) -> Option<std::path::PathBuf> {
     let stem = art_path.file_stem()?.to_str()?;
     let extension = art_path.extension()?.to_str()?;
     Some(art_path.with_file_name(format!("{stem}-{suffix}.{extension}")))
@@ -3098,11 +3085,7 @@ fn art_medium_path(art_path: &std::path::Path) -> Option<std::path::PathBuf> {
     art_variant_path(art_path, "m")
 }
 
-fn ensure_art_variant(
-    art_path: &std::path::Path,
-    max_edge: u32,
-    suffix: &str,
-) -> bool {
+fn ensure_art_variant(art_path: &std::path::Path, max_edge: u32, suffix: &str) -> bool {
     let Some(variant_path) = art_variant_path(art_path, suffix) else {
         return false;
     };
@@ -3149,8 +3132,7 @@ pub fn write_art_cache(path_str: &str, mime: &str, data: &[u8]) -> anyhow::Resul
     }
     if let Some(thumb_path) = art_thumbnail_path(&out) {
         if !thumb_path.exists() {
-            if let Some((thumb_payload, _)) =
-                resized_art_bytes_with_edge(data, ART_THUMB_MAX_EDGE)
+            if let Some((thumb_payload, _)) = resized_art_bytes_with_edge(data, ART_THUMB_MAX_EDGE)
             {
                 fs::write(&thumb_path, thumb_payload)?;
             }
@@ -3247,11 +3229,7 @@ impl LibraryDb {
                             .ok()
                             .flatten()
                     })
-                    .or_else(|| {
-                        self.refresh_art_cache(&track_path)
-                            .ok()
-                            .flatten()
-                    });
+                    .or_else(|| self.refresh_art_cache(&track_path).ok().flatten());
                 upgraded_by_old.insert(old_art_path.clone(), upgraded.clone());
                 upgraded
             };
@@ -3338,7 +3316,9 @@ impl LibraryDb {
              FROM media_servers s
              WHERE s.id = ?1",
         )?;
-        Ok(statement.query_row(params![id], media_server_from_row).optional()?)
+        Ok(statement
+            .query_row(params![id], media_server_from_row)
+            .optional()?)
     }
 
     pub fn create_media_server(
@@ -3352,7 +3332,13 @@ impl LibraryDb {
         conn.execute(
             "INSERT INTO media_servers (kind, name, base_url, username, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![kind, name, base_url, username, Utc::now().timestamp_millis()],
+            params![
+                kind,
+                name,
+                base_url,
+                username,
+                Utc::now().timestamp_millis()
+            ],
         )?;
         Ok(conn.last_insert_rowid())
     }
@@ -3585,7 +3571,10 @@ fn delete_remote_track(transaction: &rusqlite::Transaction<'_>, path: &str) -> a
         params![path],
     )?;
     transaction.execute("DELETE FROM tracks WHERE path = ?1", params![path])?;
-    transaction.execute("DELETE FROM remote_track_refs WHERE path = ?1", params![path])?;
+    transaction.execute(
+        "DELETE FROM remote_track_refs WHERE path = ?1",
+        params![path],
+    )?;
     Ok(())
 }
 
@@ -3990,10 +3979,16 @@ mod tests {
         assert_eq!(dashboard.top_albums.len(), 1);
         assert_eq!(dashboard.top_albums[0].name, "Current Album");
         assert_eq!(dashboard.top_albums[0].artist, "Current Artist");
-        assert_eq!(dashboard.top_albums[0].path.as_deref(), Some("/music/song.flac"));
+        assert_eq!(
+            dashboard.top_albums[0].path.as_deref(),
+            Some("/music/song.flac")
+        );
         assert_eq!(dashboard.top_artists.len(), 1);
         assert_eq!(dashboard.top_artists[0].name, "Current Artist");
-        assert_eq!(dashboard.top_artists[0].path.as_deref(), Some("/music/song.flac"));
+        assert_eq!(
+            dashboard.top_artists[0].path.as_deref(),
+            Some("/music/song.flac")
+        );
 
         drop(db);
         for suffix in ["", "-wal", "-shm"] {
@@ -4194,12 +4189,8 @@ mod tests {
             std::process::id()
         ));
         let db = LibraryDb::open(&path)?;
-        let server_id = db.create_media_server(
-            "jellyfin",
-            "Home",
-            "http://127.0.0.1:8096",
-            "listener",
-        )?;
+        let server_id =
+            db.create_media_server("jellyfin", "Home", "http://127.0.0.1:8096", "listener")?;
         db.update_media_server(
             server_id,
             "Home",
@@ -4226,14 +4217,20 @@ mod tests {
             ..RemoteTrackInput::default()
         };
 
-        assert_eq!(db.replace_remote_tracks(server_id, &[first.clone(), second])?, 0);
+        assert_eq!(
+            db.replace_remote_tracks(server_id, &[first.clone(), second])?,
+            0
+        );
         assert_eq!(db.tracks(0, 100, None, None, None)?.len(), 2);
         assert_eq!(db.media_server(server_id)?.unwrap().track_count, 2);
         assert!(db.remote_track_ref("jellyfin://1/616263")?.is_some());
 
         db.set_track_art("jellyfin://1/616263", "/tmp/cover.jpg")?;
         assert_eq!(
-            db.track("jellyfin://1/616263")?.unwrap().art_path.as_deref(),
+            db.track("jellyfin://1/616263")?
+                .unwrap()
+                .art_path
+                .as_deref(),
             Some("/tmp/cover.jpg")
         );
 
@@ -4278,39 +4275,18 @@ mod tests {
             conn.execute(
                 "INSERT INTO tracks (path, title, artist, genre, year, duration_sec)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    "/music/jazz-one.flac",
-                    "Blue",
-                    "Miles",
-                    "Jazz",
-                    "1959",
-                    300
-                ],
+                params!["/music/jazz-one.flac", "Blue", "Miles", "Jazz", "1959", 300],
             )?;
             let first_id = conn.last_insert_rowid();
             conn.execute(
                 "INSERT INTO tracks (path, title, artist, genre, year, duration_sec)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    "/music/rock.flac",
-                    "Rock",
-                    "Band",
-                    "Rock",
-                    "1999",
-                    200
-                ],
+                params!["/music/rock.flac", "Rock", "Band", "Rock", "1999", 200],
             )?;
             conn.execute(
                 "INSERT INTO tracks (path, title, artist, genre, year, duration_sec)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    "/music/jazz-two.flac",
-                    "Kind",
-                    "Miles",
-                    "Jazz",
-                    "1960",
-                    400
-                ],
+                params!["/music/jazz-two.flac", "Kind", "Miles", "Jazz", "1960", 400],
             )?;
             conn.execute(
                 "INSERT INTO track_preferences (track_id, rating, favorite)
@@ -4534,10 +4510,7 @@ mod tests {
             )?;
         }
 
-        assert_eq!(
-            db.tracks(0, 20, None, Some("Arcade Fire"), None)?.len(),
-            1
-        );
+        assert_eq!(db.tracks(0, 20, None, Some("Arcade Fire"), None)?.len(), 1);
         let albums = db.albums(Some("Arcade Fire"), false, None, false)?;
         assert_eq!(albums.len(), 1);
         assert_eq!(albums[0].title, "Song on the Beach");
@@ -4570,8 +4543,7 @@ mod tests {
             image::Rgb([(x % 255) as u8, (y % 255) as u8, 140])
         });
         let mut encoded = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgb8(cover)
-            .write_to(&mut encoded, image::ImageFormat::Jpeg)?;
+        image::DynamicImage::ImageRgb8(cover).write_to(&mut encoded, image::ImageFormat::Jpeg)?;
         fs::write(&old_art, encoded.into_inner())?;
 
         let db = LibraryDb::open(&path)?;
@@ -4600,13 +4572,13 @@ mod tests {
         assert_eq!(art_paths[0], art_paths[1]);
         assert!(art_paths[0].contains("-320.jpg"));
         assert!(std::path::Path::new(&art_paths[0]).is_file());
-        let thumb_path = art_thumbnail_path(std::path::Path::new(&art_paths[0]))
-            .expect("thumbnail path");
+        let thumb_path =
+            art_thumbnail_path(std::path::Path::new(&art_paths[0])).expect("thumbnail path");
         assert!(thumb_path.is_file());
         let thumb = image::open(&thumb_path)?;
         assert!(thumb.width().max(thumb.height()) <= ART_THUMB_MAX_EDGE);
-        let medium_path = art_medium_path(std::path::Path::new(&art_paths[0]))
-            .expect("medium path");
+        let medium_path =
+            art_medium_path(std::path::Path::new(&art_paths[0])).expect("medium path");
         assert!(medium_path.is_file());
         let medium = image::open(&medium_path)?;
         assert!(medium.width().max(medium.height()) <= ART_MEDIUM_MAX_EDGE);
@@ -4652,7 +4624,10 @@ mod tests {
                 .find(|artist| artist.name == name)
                 .and_then(|artist| artist.art_path.clone())
         };
-        assert_eq!(art_for("Solo Artist").as_deref(), Some("/cache/solo-320.jpg"));
+        assert_eq!(
+            art_for("Solo Artist").as_deref(),
+            Some("/cache/solo-320.jpg")
+        );
         assert_eq!(art_for("Main").as_deref(), Some("/cache/main-320.jpg"));
         assert_eq!(
             art_for("Main; Guest").as_deref(),
@@ -4704,9 +4679,10 @@ mod tests {
         assert_eq!(result.skipped, 1);
         let tracks = db.playlist_tracks(result.playlist_id)?;
         assert_eq!(tracks.len(), 2);
-        assert!(db
-            .import_playlist("Empty", &[PathBuf::from("/music/missing.flac")])
-            .is_err());
+        assert!(
+            db.import_playlist("Empty", &[PathBuf::from("/music/missing.flac")])
+                .is_err()
+        );
 
         drop(db);
         for suffix in ["", "-wal", "-shm"] {

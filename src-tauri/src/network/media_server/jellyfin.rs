@@ -74,7 +74,10 @@ struct MediaSource {
 
 pub fn authenticate(base_url: &str, username: &str, password: &str) -> Result<String> {
     let client = http_client(60)?;
-    let url = format!("{}/Users/AuthenticateByName", base_url.trim_end_matches('/'));
+    let url = format!(
+        "{}/Users/AuthenticateByName",
+        base_url.trim_end_matches('/')
+    );
     let response = client
         .post(url)
         .header(
@@ -183,16 +186,23 @@ fn map_item(item: Item) -> Option<RemoteTrackInput> {
     let source = item.media_sources.first();
     let ext = source
         .and_then(|source| clean_extension(source.container.as_deref()))
-        .or_else(|| source.and_then(|source| source.path.as_deref()).and_then(extension_from_path));
-    if ext.as_deref().is_some_and(|value| !is_supported_extension(value)) {
+        .or_else(|| {
+            source
+                .and_then(|source| source.path.as_deref())
+                .and_then(extension_from_path)
+        });
+    if ext
+        .as_deref()
+        .is_some_and(|value| !is_supported_extension(value))
+    {
         return None;
     }
-    let album_artist = item
-        .album_artist
-        .filter(|value| !value.trim().is_empty());
-    let artist = album_artist
-        .clone()
-        .or_else(|| item.artists.into_iter().find(|value| !value.trim().is_empty()));
+    let album_artist = item.album_artist.filter(|value| !value.trim().is_empty());
+    let artist = album_artist.clone().or_else(|| {
+        item.artists
+            .into_iter()
+            .find(|value| !value.trim().is_empty())
+    });
     Some(RemoteTrackInput {
         remote_id: item.id,
         ext,

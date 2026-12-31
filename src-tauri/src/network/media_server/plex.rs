@@ -37,7 +37,12 @@ pub fn tracks(
         .into_iter()
         .flatten()
         .filter(|section| section.get("type").and_then(Value::as_str) == Some("artist"))
-        .filter_map(|section| section.get("key").and_then(Value::as_str).map(str::to_string))
+        .filter_map(|section| {
+            section
+                .get("key")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
         .collect();
     if music_sections.is_empty() {
         bail!("No Plex music library was found for this token.");
@@ -94,18 +99,12 @@ fn get_json(
     path: &str,
     token: &str,
 ) -> Result<Value> {
-    let mut request = client.get(format!(
-        "{}{}",
-        base_url.trim_end_matches('/'),
-        path
-    ));
+    let mut request = client.get(format!("{}{}", base_url.trim_end_matches('/'), path));
     for (key, value) in plex_json_headers(token) {
         request = request.header(key, value);
     }
     let response = ensure_success(
-        request
-            .send()
-            .context("Could not reach the Plex server.")?,
+        request.send().context("Could not reach the Plex server.")?,
         "Connecting to Plex",
     )?;
     response
@@ -126,7 +125,10 @@ fn map_item(item: &Value) -> Option<RemoteTrackInput> {
     let stream_ref = text(part, "key")?;
     let ext = clean_extension(text(media, "container").as_deref())
         .or_else(|| extension_from_path(&stream_ref));
-    if ext.as_deref().is_some_and(|value| !is_supported_extension(value)) {
+    if ext
+        .as_deref()
+        .is_some_and(|value| !is_supported_extension(value))
+    {
         return None;
     }
     let art_ref = text(item, "thumb")
@@ -212,8 +214,14 @@ mod tests {
         assert_eq!(track.disc_no, Some(1));
         assert_eq!(track.duration_sec, Some(180));
         assert_eq!(track.ext.as_deref(), Some("flac"));
-        assert_eq!(track.stream_ref.as_deref(), Some("/library/parts/1/song.flac"));
-        assert_eq!(track.art_ref.as_deref(), Some("/library/metadata/1/thumb/1"));
+        assert_eq!(
+            track.stream_ref.as_deref(),
+            Some("/library/parts/1/song.flac")
+        );
+        assert_eq!(
+            track.art_ref.as_deref(),
+            Some("/library/metadata/1/thumb/1")
+        );
         assert_eq!(track.genre.as_deref(), Some("Rock"));
     }
 

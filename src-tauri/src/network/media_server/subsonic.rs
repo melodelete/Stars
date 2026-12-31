@@ -2,8 +2,8 @@ use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
 use super::{
-    MediaServerSyncProgress, clean_extension, ensure_success, http_client,
-    is_supported_extension, subsonic_request,
+    MediaServerSyncProgress, clean_extension, ensure_success, http_client, is_supported_extension,
+    subsonic_request,
 };
 use crate::library::{MediaServerInfo, RemoteTrackInput};
 

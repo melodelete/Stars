@@ -1,11 +1,5 @@
 export type AppViewMotionId =
-  | "home"
-  | "library"
-  | "playlists"
-  | "stats"
-  | "graph"
-  | "eq"
-  | "settings";
+  "home" | "library" | "playlists" | "stats" | "graph" | "eq" | "settings";
 
 export type AppViewTransitionDirection = "up" | "down" | null;
 
@@ -19,7 +13,9 @@ const APP_VIEW_MOTION_ORDER: AppViewMotionId[] = [
   "settings",
 ];
 
-export function appViewMotionIdFromPath(pathname: string): AppViewMotionId | null {
+export function appViewMotionIdFromPath(
+  pathname: string,
+): AppViewMotionId | null {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   switch (normalized) {
     case "/":

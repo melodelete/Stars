@@ -290,14 +290,10 @@ function VirtualPlaylistRows({
   }
 
   const overscan = 5;
-  const start = Math.max(
-    0,
-    Math.floor(scrollTop / rowHeight) - overscan,
-  );
+  const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
   const end = Math.min(
     rows.length,
-    Math.ceil((scrollTop + Math.max(viewportHeight, 1)) / rowHeight) +
-      overscan,
+    Math.ceil((scrollTop + Math.max(viewportHeight, 1)) / rowHeight) + overscan,
   );
 
   return (
@@ -1379,87 +1375,87 @@ export function Playlists() {
                   scrollTop={trackScrollTop}
                   viewportHeight={trackViewportHeight}
                   rows={filteredTracks.map((track, index) => {
-                  const isSelected = selectedTrack?.id === track.id;
-                  const isPlaying = playingTrackId === track.id;
-                  return (
-                    <div
-                      key={track.id}
-                      className={`playlist-track-row${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}`}
-                      draggable={!isDynamicPlaylist}
-                      onDragStart={
-                        isDynamicPlaylist
-                          ? undefined
-                          : (e) => handleTrackDragStart(e, track)
-                      }
-                      onContextMenu={(e) => handleTrackContextMenu(e, track)}
-                      onClick={() => setSelectedTrack(track)}
-                    >
-                      <div className="playlist-track-col playlist-track-col-number">
-                        {index + 1}
-                        {isPlaying && (
-                          <span className="playing-indicator">
-                            <Music2 size={12} />
-                          </span>
+                    const isSelected = selectedTrack?.id === track.id;
+                    const isPlaying = playingTrackId === track.id;
+                    return (
+                      <div
+                        key={track.id}
+                        className={`playlist-track-row${isSelected ? " selected" : ""}${isPlaying ? " playing" : ""}`}
+                        draggable={!isDynamicPlaylist}
+                        onDragStart={
+                          isDynamicPlaylist
+                            ? undefined
+                            : (e) => handleTrackDragStart(e, track)
+                        }
+                        onContextMenu={(e) => handleTrackContextMenu(e, track)}
+                        onClick={() => setSelectedTrack(track)}
+                      >
+                        <div className="playlist-track-col playlist-track-col-number">
+                          {index + 1}
+                          {isPlaying && (
+                            <span className="playing-indicator">
+                              <Music2 size={12} />
+                            </span>
+                          )}
+                        </div>
+                        <div className="playlist-track-col playlist-track-col-title">
+                          <TrackRow
+                            track={track}
+                            index={index}
+                            isSelected={isSelected}
+                            isPlaying={isPlaying}
+                            compact
+                            showIndex={false}
+                            visibleColumns={{
+                              artist: false,
+                              album: false,
+                              codec: false,
+                            }}
+                            onPlay={() => {
+                              if (!selectedPlaylistId) return;
+                              const playlistIndex = playlistTracks.findIndex(
+                                (item) => item.id === track.id,
+                              );
+                              void playPlaylist(
+                                selectedPlaylistId,
+                                Math.max(playlistIndex, 0),
+                              );
+                            }}
+                          />
+                        </div>
+                        <div className="playlist-track-col playlist-track-col-artist">
+                          {track.artist || "Unknown Artist"}
+                        </div>
+                        <div className="playlist-track-col playlist-track-col-album">
+                          {track.album || "Unknown Album"}
+                        </div>
+                        <div className="playlist-track-col playlist-track-col-duration">
+                          {formatDuration(track.duration_sec)}
+                        </div>
+                        {!isDynamicPlaylist && (
+                          <button
+                            className="playlist-track-remove"
+                            aria-label={`Remove ${track.title || "track"} from ${selectedPlaylistId === FAVORITES_PLAYLIST_ID ? "favorites" : "playlist"}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void removeTrackFromPlaylist(
+                                selectedPlaylistId!,
+                                track.id,
+                              ).catch((reason: unknown) =>
+                                setError(
+                                  reason instanceof Error
+                                    ? reason.message
+                                    : String(reason),
+                                ),
+                              );
+                            }}
+                          >
+                            <X size={14} />
+                          </button>
                         )}
                       </div>
-                      <div className="playlist-track-col playlist-track-col-title">
-                        <TrackRow
-                          track={track}
-                          index={index}
-                          isSelected={isSelected}
-                          isPlaying={isPlaying}
-                          compact
-                          showIndex={false}
-                          visibleColumns={{
-                            artist: false,
-                            album: false,
-                            codec: false,
-                          }}
-                          onPlay={() => {
-                            if (!selectedPlaylistId) return;
-                            const playlistIndex = playlistTracks.findIndex(
-                              (item) => item.id === track.id,
-                            );
-                            void playPlaylist(
-                              selectedPlaylistId,
-                              Math.max(playlistIndex, 0),
-                            );
-                          }}
-                        />
-                      </div>
-                      <div className="playlist-track-col playlist-track-col-artist">
-                        {track.artist || "Unknown Artist"}
-                      </div>
-                      <div className="playlist-track-col playlist-track-col-album">
-                        {track.album || "Unknown Album"}
-                      </div>
-                      <div className="playlist-track-col playlist-track-col-duration">
-                        {formatDuration(track.duration_sec)}
-                      </div>
-                      {!isDynamicPlaylist && (
-                        <button
-                          className="playlist-track-remove"
-                          aria-label={`Remove ${track.title || "track"} from ${selectedPlaylistId === FAVORITES_PLAYLIST_ID ? "favorites" : "playlist"}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void removeTrackFromPlaylist(
-                              selectedPlaylistId!,
-                              track.id,
-                            ).catch((reason: unknown) =>
-                              setError(
-                                reason instanceof Error
-                                  ? reason.message
-                                  : String(reason),
-                              ),
-                            );
-                          }}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
                 />
               </div>
             )}

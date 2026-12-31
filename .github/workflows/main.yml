@@ -19,19 +19,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
-            target: 'universal-apple-darwin'
-            rust_targets: 'aarch64-apple-darwin,x86_64-apple-darwin'
-            bundle_path: 'src-tauri/target/universal-apple-darwin/release/bundle/**/*'
-          - platform: 'ubuntu-22.04'
-            target: ''
-            bundle_path: 'src-tauri/target/release/bundle/**/*'
-          - platform: 'ubuntu-22.04-arm'
-            target: 'aarch64-unknown-linux-gnu'
-            bundle_path: 'src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/**/*'
-          - platform: 'windows-latest'
-            target: ''
-            bundle_path: 'src-tauri/target/release/bundle/**/*'
+          - platform: "macos-latest"
+            target: "universal-apple-darwin"
+            rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+            bundle_path: "src-tauri/target/universal-apple-darwin/release/bundle/**/*"
+          - platform: "ubuntu-22.04"
+            target: ""
+            bundle_path: "src-tauri/target/release/bundle/**/*"
+          - platform: "ubuntu-22.04-arm"
+            target: "aarch64-unknown-linux-gnu"
+            bundle_path: "src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/**/*"
+          - platform: "windows-latest"
+            target: ""
+            bundle_path: "src-tauri/target/release/bundle/**/*"
 
     steps:
       - name: Checkout Code
@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
+          cache: "npm"
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -51,7 +51,7 @@ jobs:
       - name: Rust Cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: "./src-tauri -> target"
 
       - name: Install Linux Dependencies (Tauri v2)
         if: startsWith(matrix.platform, 'ubuntu-')

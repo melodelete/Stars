@@ -76,7 +76,6 @@ export function usePresence<T>(
     phase,
     presentValue: visible ? (value as T) : retainedValueRef.current,
     shouldRender:
-      visible ||
-      (phase !== "exited" && retainedValueRef.current !== null),
+      visible || (phase !== "exited" && retainedValueRef.current !== null),
   };
 }

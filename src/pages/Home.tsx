@@ -74,8 +74,6 @@ export function Home() {
     void fetchAlbums(undefined, 12, hideSingles, true);
   }, [fetchAlbums, hideSingles]);
 
-
-
   // Prepare data for home sections
   const recentAlbums = useMemo(
     () =>

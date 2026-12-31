@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
-use serde::{Deserialize, Serialize};
 use rubato::{
     Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
 };
+use serde::{Deserialize, Serialize};
 use symphonia::core::audio::{Audio, GenericAudioBufferRef};
 use symphonia::core::codecs::audio::{
     AudioCodecParameters, AudioDecoder as SymphoniaAudioDecoder, AudioDecoderOptions,
@@ -353,9 +353,7 @@ impl AudioDecoder {
 
             self.sync_native_status();
 
-            if !self.source_mode
-                && self.last_persist_check.elapsed() >= Duration::from_secs(1)
-            {
+            if !self.source_mode && self.last_persist_check.elapsed() >= Duration::from_secs(1) {
                 self.last_persist_check = Instant::now();
                 self.persist_playback(false);
             }
@@ -426,7 +424,10 @@ impl AudioDecoder {
 
         let saved_device = saved.as_ref().and_then(|item| item.device_id.clone());
         if let Err(error) = self.init_output_device(saved_device.clone()) {
-            debug_log!("[DECODER] Failed to initialize saved output device: {}", error);
+            debug_log!(
+                "[DECODER] Failed to initialize saved output device: {}",
+                error
+            );
             if saved_device.is_some() {
                 if let Err(fallback_error) = self.init_output_device(None) {
                     debug_log!(
@@ -690,12 +691,7 @@ impl AudioDecoder {
         self.load_track(path, start_pos, true)
     }
 
-    fn load_track(
-        &mut self,
-        path: String,
-        start_pos: Option<f64>,
-        auto_play: bool,
-    ) -> Result<()> {
+    fn load_track(&mut self, path: String, start_pos: Option<f64>, auto_play: bool) -> Result<()> {
         // A new authoritative track cancels any in-progress overlap.
         self.clear_crossfade();
         if !self.source_mode {

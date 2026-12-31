@@ -42,10 +42,8 @@ mod tests {
     #[test]
     fn migrates_legacy_app_directory() -> anyhow::Result<()> {
         let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-        let base = std::env::temp_dir().join(format!(
-            "stars-paths-test-{unique}-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("stars-paths-test-{unique}-{}", std::process::id()));
         let legacy = base.join(LEGACY_APP_DIR);
         fs::create_dir_all(&legacy)?;
         fs::write(legacy.join("library.db"), b"legacy")?;

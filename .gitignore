@@ -28,3 +28,4 @@ src-tauri/Cargo.lock
 original/
 .DS_Store
 skills-lock.json
+.husky/

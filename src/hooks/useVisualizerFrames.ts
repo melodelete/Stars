@@ -95,10 +95,7 @@ export function startVisualizerFrames(): () => void {
 
     if (isTauri) {
       void listen<VisualizerEventPayload>("audio:visualizer", (event) => {
-        if (
-          generation !== listenerGeneration ||
-          startCount === 0
-        ) {
+        if (generation !== listenerGeneration || startCount === 0) {
           return;
         }
         if (event.payload?.type === "VisualizerData" && event.payload.data) {

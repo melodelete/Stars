@@ -232,9 +232,15 @@ pub fn jellyfin_token_headers(token: &str) -> Vec<(String, String)> {
 pub fn plex_token_headers(token: &str) -> Vec<(String, String)> {
     vec![
         ("X-Plex-Token".to_string(), token.to_string()),
-        ("X-Plex-Client-Identifier".to_string(), "stars-desktop".to_string()),
+        (
+            "X-Plex-Client-Identifier".to_string(),
+            "stars-desktop".to_string(),
+        ),
         ("X-Plex-Product".to_string(), "Stars".to_string()),
-        ("X-Plex-Version".to_string(), env!("CARGO_PKG_VERSION").to_string()),
+        (
+            "X-Plex-Version".to_string(),
+            env!("CARGO_PKG_VERSION").to_string(),
+        ),
     ]
 }
 
@@ -345,7 +351,8 @@ pub fn add_server(db: &LibraryDb, input: MediaServerInput) -> Result<MediaServer
         let _ = db.delete_media_server(server_id);
         return Err(error);
     }
-    if let Err(error) = db.update_media_server(server_id, &name, &base_url, &username, &remote_user_id)
+    if let Err(error) =
+        db.update_media_server(server_id, &name, &base_url, &username, &remote_user_id)
     {
         let _ = keychain::delete(server_id);
         let _ = db.delete_media_server(server_id);
@@ -587,10 +594,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(request.url, "http://127.0.0.1:8096/Items/abc/Download");
-        assert!(request
-            .headers
-            .iter()
-            .any(|(key, value)| key == "X-Emby-Token" && value == "token"));
+        assert!(
+            request
+                .headers
+                .iter()
+                .any(|(key, value)| key == "X-Emby-Token" && value == "token")
+        );
     }
 
     #[test]
@@ -606,10 +615,12 @@ mod tests {
             request.url,
             "http://127.0.0.1:8096/library/parts/1/file.flac"
         );
-        assert!(request
-            .headers
-            .iter()
-            .any(|(key, value)| key == "X-Plex-Token" && value == "token"));
+        assert!(
+            request
+                .headers
+                .iter()
+                .any(|(key, value)| key == "X-Plex-Token" && value == "token")
+        );
     }
 
     #[test]

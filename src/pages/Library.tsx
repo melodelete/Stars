@@ -143,10 +143,7 @@ function VirtualGrid({
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const [chromeHeight, setChromeHeight] = useState<number | null>(null);
-  const innerWidth = Math.max(
-    0,
-    containerWidth - VIRTUAL_GRID_PADDING * 2,
-  );
+  const innerWidth = Math.max(0, containerWidth - VIRTUAL_GRID_PADDING * 2);
   const columns = Math.max(
     1,
     Math.floor(
@@ -196,10 +193,8 @@ function VirtualGrid({
       className={className}
       ref={gridRef}
       style={{
-        paddingTop:
-          VIRTUAL_GRID_PADDING + startRow * rowStride,
-        paddingBottom:
-          VIRTUAL_GRID_PADDING + (totalRows - endRow) * rowStride,
+        paddingTop: VIRTUAL_GRID_PADDING + startRow * rowStride,
+        paddingBottom: VIRTUAL_GRID_PADDING + (totalRows - endRow) * rowStride,
       }}
     >
       {items.slice(startIndex, endIndex)}
@@ -274,7 +269,13 @@ function detailCollapseDistance(element: HTMLElement | null): number {
 }
 
 const LIBRARY_PREFERENCES_KEY = "stars-library-preferences-v1";
-const LIBRARY_SORT_KEYS = ["title", "artist", "album", "duration", "year"] as const;
+const LIBRARY_SORT_KEYS = [
+  "title",
+  "artist",
+  "album",
+  "duration",
+  "year",
+] as const;
 const LIBRARY_SORT_DIRECTIONS = ["asc", "desc"] as const;
 
 interface LibraryPreferences {
@@ -1296,13 +1297,7 @@ export function Library() {
       disposed = true;
       unlisten?.();
     };
-  }, [
-    fetchArtists,
-    fetchLibraryAlbums,
-    fetchTracks,
-    query,
-    showSingles,
-  ]);
+  }, [fetchArtists, fetchLibraryAlbums, fetchTracks, query, showSingles]);
 
   const ROW_HEIGHT = 50;
   const BUFFER = 6;
@@ -1360,182 +1355,175 @@ export function Library() {
   );
 
   const categoryPanels = useMemo(
-    () => (
+    () =>
       (["genres", "years", "folders"] as const).map((view) => (
-            <div
-              key={view}
-              className="library-panel"
-              hidden={
-                detail !== null ||
-                libView !== view ||
-                categoryFilter !== null
-              }
-            >
-              <div className="category-grid">
-                {categoriesByView[view].map(({ name, count, artworks }) => (
-                <button
-                  key={name}
-                  onClick={
-                    isScanning
-                      ? undefined
-                      : () =>
-                          runLibraryUpdate(
-                            () => setCategoryFilter(name),
-                            "context",
-                            "forward",
-                          )
-                  }
-                  disabled={isScanning}
-                  aria-disabled={isScanning}
-                  title={
-                    isScanning ? "Library scanning in progress" : undefined
-                  }
-                  className={`category-card${artworks.length > 0 ? " has-art" : ""}${
-                    view === "years" ? " is-year" : ""
-                  }${isScanning ? " disabled" : ""}`}
-                >
-                  {artworks.length > 0 && (
-                    <span
-                      className={`category-art${
-                        view === "years" && artworks.length > 1
-                          ? " is-mosaic"
-                          : ""
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {artworks.map((artPath) => (
-                        <CategoryArtwork key={artPath} path={artPath} />
-                      ))}
-                    </span>
-                  )}
-                  <span className="category-copy">
-                    <span>{name}</span>
-                    <small>
-                      {count} {count === 1 ? "track" : "tracks"}
-                    </small>
+        <div
+          key={view}
+          className="library-panel"
+          hidden={
+            detail !== null || libView !== view || categoryFilter !== null
+          }
+        >
+          <div className="category-grid">
+            {categoriesByView[view].map(({ name, count, artworks }) => (
+              <button
+                key={name}
+                onClick={
+                  isScanning
+                    ? undefined
+                    : () =>
+                        runLibraryUpdate(
+                          () => setCategoryFilter(name),
+                          "context",
+                          "forward",
+                        )
+                }
+                disabled={isScanning}
+                aria-disabled={isScanning}
+                title={isScanning ? "Library scanning in progress" : undefined}
+                className={`category-card${artworks.length > 0 ? " has-art" : ""}${
+                  view === "years" ? " is-year" : ""
+                }${isScanning ? " disabled" : ""}`}
+              >
+                {artworks.length > 0 && (
+                  <span
+                    className={`category-art${
+                      view === "years" && artworks.length > 1
+                        ? " is-mosaic"
+                        : ""
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {artworks.map((artPath) => (
+                      <CategoryArtwork key={artPath} path={artPath} />
+                    ))}
                   </span>
-                </button>
-                ))}
-              </div>
-            </div>
-          ))
-    ),
+                )}
+                <span className="category-copy">
+                  <span>{name}</span>
+                  <small>
+                    {count} {count === 1 ? "track" : "tracks"}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )),
     [categoriesByView, categoryFilter, detail, isScanning, libView],
   );
 
   const albumPanel = useMemo(
     () => (
       <div
-            className="library-panel"
-            hidden={detail !== null || libView !== "albums"}
+        className="library-panel"
+        hidden={detail !== null || libView !== "albums"}
+      >
+        {libraryAlbumsLoading && libraryAlbums.length === 0 && (
+          <div
+            className="album-grid album-grid-skeleton"
+            aria-label="Loading albums"
           >
-          {libraryAlbumsLoading &&
-            libraryAlbums.length === 0 && (
-              <div
-                className="album-grid album-grid-skeleton"
-                aria-label="Loading albums"
-              >
-                {Array.from({ length: 12 }).map((_, index) => (
-                  <div className="album-card album-card-skeleton" key={index}>
-                    <div className="album-skeleton-art" />
-                    <div className="album-skeleton-line" />
-                    <div className="album-skeleton-line short" />
-                  </div>
-                ))}
+            {Array.from({ length: 12 }).map((_, index) => (
+              <div className="album-card album-card-skeleton" key={index}>
+                <div className="album-skeleton-art" />
+                <div className="album-skeleton-line" />
+                <div className="album-skeleton-line short" />
               </div>
-            )}
-
-          {shownAlbums.length > 0 && (
-            <VirtualGrid
-              className="album-grid"
-              containerWidth={containerWidth}
-              scrollTop={scrollTop}
-              viewportHeight={containerHeight}
-              items={shownAlbums.map((album) => {
-                const artUrl = artworkFileUrl(album.art_path) ?? undefined;
-                const artMediumUrl =
-                  artworkMediumFileUrl(album.art_path) ?? undefined;
-                return (
-                  <div
-                    key={album.id}
-                    data-library-item-key={`album:${JSON.stringify([album.title, album.album_artist ?? null])}`}
-                    className={`album-card${isScanning ? " disabled" : ""}`}
-                    onClick={
-                      isScanning
-                        ? undefined
-                        : (event) => {
-                            rememberViewScroll(event.currentTarget);
-                            runPreparedLibraryTransition(async () => {
-                              const albumTracks = await libraryAlbumTracks(
-                                album.title,
-                                album.album_artist ?? undefined,
-                              );
-                              return () => {
-                                useStore.setState({
-                                  tracks: albumTracks,
-                                  libraryView: "tracks",
-                                  isBrowsingAlbum: true,
-                                  selectedArtist: null,
-                                });
-                                queueCollection(
-                                  filterTracksBySource(albumTracks),
-                                );
-                              };
-                            }, "forward");
-                          }
-                    }
-                  >
-                    <LazyCover
-                      src={artUrl}
-                      mediumSrc={artMediumUrl}
-                      className="album-art"
-                      fallback={
-                        <div
-                          className="album-art-empty album-art-initial"
-                          aria-hidden="true"
-                        >
-                          <span className="album-art-initial-letter">
-                            {album.title.trim().charAt(0).toUpperCase() || "♫"}
-                          </span>
-                        </div>
-                      }
-                    />
-                    <strong>{album.title}</strong>
-                    <span>
-                      {album.artist || "Unknown artist"} · {album.track_count}{" "}
-                      tracks
-                    </span>
-                    {album.track_path && (
-                      <button
-                        className="album-play-button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isScanning) return;
-                          void libraryAlbumTracks(
-                            album.title,
-                            album.album_artist ?? undefined,
-                          ).then((tracks) =>
-                            playCollection(filterTracksBySource(tracks)),
-                          );
-                        }}
-                        disabled={isScanning}
-                        aria-label={`Play ${album.title}`}
-                        title={
-                          isScanning
-                            ? "Library scanning in progress"
-                            : `Play ${album.title}`
-                        }
-                      >
-                        <Play size={14} fill="currentColor" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            />
-          )}
-
+            ))}
           </div>
+        )}
+
+        {shownAlbums.length > 0 && (
+          <VirtualGrid
+            className="album-grid"
+            containerWidth={containerWidth}
+            scrollTop={scrollTop}
+            viewportHeight={containerHeight}
+            items={shownAlbums.map((album) => {
+              const artUrl = artworkFileUrl(album.art_path) ?? undefined;
+              const artMediumUrl =
+                artworkMediumFileUrl(album.art_path) ?? undefined;
+              return (
+                <div
+                  key={album.id}
+                  data-library-item-key={`album:${JSON.stringify([album.title, album.album_artist ?? null])}`}
+                  className={`album-card${isScanning ? " disabled" : ""}`}
+                  onClick={
+                    isScanning
+                      ? undefined
+                      : (event) => {
+                          rememberViewScroll(event.currentTarget);
+                          runPreparedLibraryTransition(async () => {
+                            const albumTracks = await libraryAlbumTracks(
+                              album.title,
+                              album.album_artist ?? undefined,
+                            );
+                            return () => {
+                              useStore.setState({
+                                tracks: albumTracks,
+                                libraryView: "tracks",
+                                isBrowsingAlbum: true,
+                                selectedArtist: null,
+                              });
+                              queueCollection(
+                                filterTracksBySource(albumTracks),
+                              );
+                            };
+                          }, "forward");
+                        }
+                  }
+                >
+                  <LazyCover
+                    src={artUrl}
+                    mediumSrc={artMediumUrl}
+                    className="album-art"
+                    fallback={
+                      <div
+                        className="album-art-empty album-art-initial"
+                        aria-hidden="true"
+                      >
+                        <span className="album-art-initial-letter">
+                          {album.title.trim().charAt(0).toUpperCase() || "♫"}
+                        </span>
+                      </div>
+                    }
+                  />
+                  <strong>{album.title}</strong>
+                  <span>
+                    {album.artist || "Unknown artist"} · {album.track_count}{" "}
+                    tracks
+                  </span>
+                  {album.track_path && (
+                    <button
+                      className="album-play-button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isScanning) return;
+                        void libraryAlbumTracks(
+                          album.title,
+                          album.album_artist ?? undefined,
+                        ).then((tracks) =>
+                          playCollection(filterTracksBySource(tracks)),
+                        );
+                      }}
+                      disabled={isScanning}
+                      aria-label={`Play ${album.title}`}
+                      title={
+                        isScanning
+                          ? "Library scanning in progress"
+                          : `Play ${album.title}`
+                      }
+                    >
+                      <Play size={14} fill="currentColor" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          />
+        )}
+      </div>
     ),
     [
       detail,
@@ -1554,96 +1542,94 @@ export function Library() {
   const artistPanel = useMemo(
     () => (
       <div
-            className="library-panel"
-            hidden={detail !== null || libView !== "artists"}
-          >
-          {shownArtists.length > 0 && (
-            <VirtualGrid
-              className="album-grid artist-grid"
-              containerWidth={containerWidth}
-              scrollTop={scrollTop}
-              viewportHeight={containerHeight}
-              items={shownArtists.map((artist) => {
-                const artUrl =
-                  artistArtOverrides[artist.name] ||
-                  artworkFileUrl(artist.art_path) ||
-                  undefined;
-                const artMediumUrl =
-                  !artistArtOverrides[artist.name]
-                    ? artworkMediumFileUrl(artist.art_path) ?? undefined
-                    : undefined;
-                return (
-                  <div
-                    key={artist.name}
-                    data-library-item-key={`artist:${artist.name}`}
-                    className={`album-card artist-card${isScanning ? " disabled" : ""}`}
-                    onClick={
-                      isScanning
-                        ? undefined
-                        : (event) => {
-                            rememberViewScroll(event.currentTarget);
-                            runPreparedLibraryTransition(async () => {
-                              const artistTracks = await libraryArtistTracks(
-                                artist.name,
+        className="library-panel"
+        hidden={detail !== null || libView !== "artists"}
+      >
+        {shownArtists.length > 0 && (
+          <VirtualGrid
+            className="album-grid artist-grid"
+            containerWidth={containerWidth}
+            scrollTop={scrollTop}
+            viewportHeight={containerHeight}
+            items={shownArtists.map((artist) => {
+              const artUrl =
+                artistArtOverrides[artist.name] ||
+                artworkFileUrl(artist.art_path) ||
+                undefined;
+              const artMediumUrl = !artistArtOverrides[artist.name]
+                ? (artworkMediumFileUrl(artist.art_path) ?? undefined)
+                : undefined;
+              return (
+                <div
+                  key={artist.name}
+                  data-library-item-key={`artist:${artist.name}`}
+                  className={`album-card artist-card${isScanning ? " disabled" : ""}`}
+                  onClick={
+                    isScanning
+                      ? undefined
+                      : (event) => {
+                          rememberViewScroll(event.currentTarget);
+                          runPreparedLibraryTransition(async () => {
+                            const artistTracks = await libraryArtistTracks(
+                              artist.name,
+                            );
+                            return () => {
+                              useStore.setState({
+                                tracks: artistTracks,
+                                libraryView: "tracks",
+                                selectedArtist: artist.name,
+                                isBrowsingAlbum: false,
+                              });
+                              queueCollection(
+                                filterTracksBySource(artistTracks),
                               );
-                              return () => {
-                                useStore.setState({
-                                  tracks: artistTracks,
-                                  libraryView: "tracks",
-                                  selectedArtist: artist.name,
-                                  isBrowsingAlbum: false,
-                                });
-                                queueCollection(
-                                  filterTracksBySource(artistTracks),
-                                );
-                              };
-                            }, "forward");
-                          }
+                            };
+                          }, "forward");
+                        }
+                  }
+                >
+                  <LazyCover
+                    src={artUrl}
+                    mediumSrc={artMediumUrl}
+                    className="album-art"
+                    fallback={
+                      <div
+                        className="album-art-empty album-art-initial"
+                        aria-hidden="true"
+                      >
+                        <span className="album-art-initial-letter">
+                          {artist.name.trim().charAt(0).toUpperCase() || "♫"}
+                        </span>
+                      </div>
+                    }
+                  />
+                  <strong>{artist.name}</strong>
+                  <span>{artist.track_count} tracks</span>
+                  <button
+                    className="album-play-button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (isScanning) return;
+                      void libraryArtistTracks(artist.name).then((tracks) =>
+                        playCollection(filterTracksBySource(tracks)),
+                      );
+                    }}
+                    disabled={isScanning}
+                    aria-label={`Play ${artist.name}`}
+                    title={
+                      isScanning
+                        ? "Library scanning in progress"
+                        : `Play ${artist.name}`
                     }
                   >
-                    <LazyCover
-                      src={artUrl}
-                      mediumSrc={artMediumUrl}
-                      className="album-art"
-                      fallback={
-                        <div
-                          className="album-art-empty album-art-initial"
-                          aria-hidden="true"
-                        >
-                          <span className="album-art-initial-letter">
-                            {artist.name.trim().charAt(0).toUpperCase() || "♫"}
-                          </span>
-                        </div>
-                      }
-                    />
-                    <strong>{artist.name}</strong>
-                    <span>{artist.track_count} tracks</span>
-                    <button
-                      className="album-play-button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isScanning) return;
-                        void libraryArtistTracks(artist.name).then((tracks) =>
-                          playCollection(filterTracksBySource(tracks)),
-                        );
-                      }}
-                      disabled={isScanning}
-                      aria-label={`Play ${artist.name}`}
-                      title={
-                        isScanning
-                          ? "Library scanning in progress"
-                          : `Play ${artist.name}`
-                      }
-                    >
-                      <Play size={14} fill="currentColor" />
-                    </button>
-                  </div>
-                );
-              })}
-            />
-          )}
-
-          </div>
+                    <Play size={14} fill="currentColor" />
+                  </button>
+                </div>
+              );
+            })}
+          />
+        )}
+      </div>
     ),
     [
       artistArtOverrides,
@@ -1657,7 +1643,6 @@ export function Library() {
       scrollTop,
     ],
   );
-
 
   return (
     <div
@@ -1971,7 +1956,10 @@ export function Library() {
                       >
                         <span>{option.label}</span>
                         {active && (
-                          <span className="library-sort-arrow" aria-hidden="true">
+                          <span
+                            className="library-sort-arrow"
+                            aria-hidden="true"
+                          >
                             {sortDirection === "asc" ? "↓" : "↑"}
                           </span>
                         )}
@@ -2138,7 +2126,10 @@ export function Library() {
                       >
                         <span>{option.label}</span>
                         {active && (
-                          <span className="library-sort-arrow" aria-hidden="true">
+                          <span
+                            className="library-sort-arrow"
+                            aria-hidden="true"
+                          >
                             {sortDirection === "asc" ? "↓" : "↑"}
                           </span>
                         )}
@@ -2253,91 +2244,90 @@ export function Library() {
               )
             }
           >
-          {(libView === "tracks" ||
-            libView === "favorites" ||
-            (isCategoryView && categoryFilter !== null)) &&
-            shownTracks.length > 0 && (
-              <div
-                className="track-table"
-                style={
-                  {
-                    "--track-grid-template": trackGridTemplate,
-                  } as CSSProperties
-                }
-              >
-                {categoryFilter && (
-                  <button
-                    className={`category-back${isScanning ? " disabled" : ""}`}
-                    onClick={
-                      isScanning
-                        ? undefined
-                        : () =>
-                            runLibraryUpdate(
-                              () => setCategoryFilter(null),
-                              "context",
-                              "backward",
-                            )
-                    }
-                    disabled={isScanning}
-                    aria-disabled={isScanning}
-                    title={
-                      isScanning ? "Library scanning in progress" : undefined
-                    }
-                  >
-                    ← {libView.toUpperCase()} / {categoryFilter}
-                  </button>
-                )}
-                <div className="track-table-heading">
-                  <span>TITLE ↓</span>
-                  {visibleColumns.artist && <span>ARTIST</span>}
-                  {visibleColumns.album && <span>ALBUM</span>}
-                  {visibleColumns.codec && <span>CODEC</span>}
-                  <span>LENGTH</span>
-                </div>
+            {(libView === "tracks" ||
+              libView === "favorites" ||
+              (isCategoryView && categoryFilter !== null)) &&
+              shownTracks.length > 0 && (
                 <div
-                  className="track-list"
-                  style={{
-                    position: "relative",
-                    height: shownTracks.length * ROW_HEIGHT,
-                  }}
+                  className="track-table"
+                  style={
+                    {
+                      "--track-grid-template": trackGridTemplate,
+                    } as CSSProperties
+                  }
                 >
-                  <div style={{ height: visibleRange.start * ROW_HEIGHT }} />
-                  {visibleTracks.map((track: Track, localIndex: number) => {
-                    const i = visibleRange.start + localIndex;
-                    const isSelected = selectedTrack?.id === track.id;
-                    const isPlaying = playingTrackId === track.id;
-                    return (
-                      <div
-                        key={track.id}
-                        style={{
-                          position: "absolute",
-                          top: i * ROW_HEIGHT,
-                          width: "100%",
-                        }}
-                      >
-                        <TrackRow
-                          track={track}
-                          index={i}
-                          isSelected={isSelected}
-                          isPlaying={isPlaying}
-                          visibleColumns={visibleColumns}
-                          onPlay={() => void playCollection(shownTracks, i)}
-                        />
-                      </div>
-                    );
-                  })}
+                  {categoryFilter && (
+                    <button
+                      className={`category-back${isScanning ? " disabled" : ""}`}
+                      onClick={
+                        isScanning
+                          ? undefined
+                          : () =>
+                              runLibraryUpdate(
+                                () => setCategoryFilter(null),
+                                "context",
+                                "backward",
+                              )
+                      }
+                      disabled={isScanning}
+                      aria-disabled={isScanning}
+                      title={
+                        isScanning ? "Library scanning in progress" : undefined
+                      }
+                    >
+                      ← {libView.toUpperCase()} / {categoryFilter}
+                    </button>
+                  )}
+                  <div className="track-table-heading">
+                    <span>TITLE ↓</span>
+                    {visibleColumns.artist && <span>ARTIST</span>}
+                    {visibleColumns.album && <span>ALBUM</span>}
+                    {visibleColumns.codec && <span>CODEC</span>}
+                    <span>LENGTH</span>
+                  </div>
                   <div
+                    className="track-list"
                     style={{
-                      height: Math.max(
-                        0,
-                        (shownTracks.length - visibleRange.end) * ROW_HEIGHT,
-                      ),
+                      position: "relative",
+                      height: shownTracks.length * ROW_HEIGHT,
                     }}
-                  />
+                  >
+                    <div style={{ height: visibleRange.start * ROW_HEIGHT }} />
+                    {visibleTracks.map((track: Track, localIndex: number) => {
+                      const i = visibleRange.start + localIndex;
+                      const isSelected = selectedTrack?.id === track.id;
+                      const isPlaying = playingTrackId === track.id;
+                      return (
+                        <div
+                          key={track.id}
+                          style={{
+                            position: "absolute",
+                            top: i * ROW_HEIGHT,
+                            width: "100%",
+                          }}
+                        >
+                          <TrackRow
+                            track={track}
+                            index={i}
+                            isSelected={isSelected}
+                            isPlaying={isPlaying}
+                            visibleColumns={visibleColumns}
+                            onPlay={() => void playCollection(shownTracks, i)}
+                          />
+                        </div>
+                      );
+                    })}
+                    <div
+                      style={{
+                        height: Math.max(
+                          0,
+                          (shownTracks.length - visibleRange.end) * ROW_HEIGHT,
+                        ),
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-
+              )}
           </div>
 
           {libView === "albums" && albumPanel}

@@ -4,9 +4,7 @@ const artworkUrlCache = new Map<string, string>();
 const artworkVariantPathCache = new Map<string, string | null>();
 
 /** Resolve a cached artwork file path to a WebView-loadable asset URL. */
-export function artworkFileUrl(
-  path: string | null | undefined,
-): string | null {
+export function artworkFileUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   let url = artworkUrlCache.get(path);
   if (!url) {

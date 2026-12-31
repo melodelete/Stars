@@ -89,9 +89,8 @@ struct Inner {
 
 impl Inner {
     fn cleanup(&mut self) {
-        self.requests.retain(|request| {
-            request.created.elapsed() < PAIR_REQUEST_TTL
-        });
+        self.requests
+            .retain(|request| request.created.elapsed() < PAIR_REQUEST_TTL);
     }
 
     fn device_for_token(&self, token: &str) -> Option<&Device> {
@@ -198,7 +197,8 @@ impl PhoneRemoteService {
         inner.pair_code = pair_code;
         inner.pair_code_created = Instant::now();
         inner.message = if ip.is_loopback() {
-            "No LAN address found. Connect this computer and the phone to the same network.".to_string()
+            "No LAN address found. Connect this computer and the phone to the same network."
+                .to_string()
         } else {
             "Scan the QR code to pair a phone.".to_string()
         };
@@ -252,7 +252,11 @@ impl PhoneRemoteService {
     pub fn approve(&self, request_id: &str) -> PhoneRemoteStatus {
         let mut inner = self.inner.lock().unwrap();
         inner.cleanup();
-        let Some(request) = inner.requests.iter_mut().find(|request| request.id == request_id) else {
+        let Some(request) = inner
+            .requests
+            .iter_mut()
+            .find(|request| request.id == request_id)
+        else {
             inner.message = "Pairing request expired.".to_string();
             return status_from_inner(&inner);
         };
@@ -286,7 +290,11 @@ impl PhoneRemoteService {
 
     pub fn deny(&self, request_id: &str) -> PhoneRemoteStatus {
         let mut inner = self.inner.lock().unwrap();
-        if let Some(request) = inner.requests.iter_mut().find(|request| request.id == request_id) {
+        if let Some(request) = inner
+            .requests
+            .iter_mut()
+            .find(|request| request.id == request_id)
+        {
             request.denied = true;
             inner.message = "Pairing request denied.".to_string();
         }
@@ -468,17 +476,26 @@ fn handle_request(
         let payload: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
         let code = payload["code"].as_str().unwrap_or_default();
         let name = payload["name"].as_str().unwrap_or("Phone browser").trim();
-        let name = if name.is_empty() { "Phone browser" } else { name };
+        let name = if name.is_empty() {
+            "Phone browser"
+        } else {
+            name
+        };
         let mut inner = inner.lock().unwrap();
         inner.cleanup();
         if !inner.pair_code_valid(code) {
-            return write_response(&mut stream, 403, "application/json", "{\"error\":\"expired\"}");
+            return write_response(
+                &mut stream,
+                403,
+                "application/json",
+                "{\"error\":\"expired\"}",
+            );
         }
         let id = session_token();
         let created_at = chrono::Utc::now().to_rfc3339();
-        inner.requests.retain(|request| {
-            request.name != name || request.approved || request.denied
-        });
+        inner
+            .requests
+            .retain(|request| request.name != name || request.approved || request.denied);
         inner.requests.push(PairRequest {
             id: id.clone(),
             name: name.to_string(),
@@ -497,7 +514,12 @@ fn handle_request(
         let mut inner = inner.lock().unwrap();
         inner.cleanup();
         let Some(request) = inner.request(id) else {
-            return write_response(&mut stream, 403, "application/json", "{\"status\":\"expired\"}");
+            return write_response(
+                &mut stream,
+                403,
+                "application/json",
+                "{\"status\":\"expired\"}",
+            );
         };
         let (status, token) = if request.approved {
             ("approved", request.token.clone())
@@ -564,7 +586,10 @@ fn handle_request(
     if method == "POST" && path.starts_with("/api/command") {
         let command: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
         let action = command["action"].as_str().unwrap_or_default();
-        if matches!(action, "toggle" | "play" | "pause" | "next" | "previous" | "seek" | "volume") {
+        if matches!(
+            action,
+            "toggle" | "play" | "pause" | "next" | "previous" | "seek" | "volume"
+        ) {
             let payload = json!({
                 "action": action,
                 "value": command.get("value").cloned().unwrap_or(Value::Null),
@@ -607,7 +632,12 @@ fn write_bytes_response(
     stream.write_all(body)
 }
 
-fn write_response(stream: &mut TcpStream, status: u16, content_type: &str, body: &str) -> std::io::Result<()> {
+fn write_response(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    body: &str,
+) -> std::io::Result<()> {
     let reason = match status {
         200 => "OK",
         400 => "Bad Request",

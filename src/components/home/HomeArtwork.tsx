@@ -1,4 +1,3 @@
-
 import { useViewportPresence } from "../../hooks/useViewportPresence";
 
 export function HomeArtwork({
@@ -12,7 +11,6 @@ export function HomeArtwork({
   favorites?: boolean;
   isAlbumCard?: boolean;
 }) {
-
   const [imageRef, present] = useViewportPresence<HTMLImageElement>(300);
 
   if (artworkUrl) {
