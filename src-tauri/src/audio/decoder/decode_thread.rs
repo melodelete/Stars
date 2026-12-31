@@ -60,14 +60,106 @@ struct DecodeState {
     in_rate: u32,
     out_rate: u32,
     output_buffer: Vec<f32>,
+    resample_pending: Vec<Vec<f32>>,
+    resample_pending_frames: usize,
     packets_decoded: u64,
     chunks_sent: u64,
     last_position_emit: Instant,
 }
 
+fn resample_pending_chunk(
+    resampler: &mut SincFixedIn<f32>,
+    out_channels: usize,
+    pending: &[Vec<f32>],
+    output_buffer: &mut [f32],
+) -> rubato::ResampleResult<Vec<f32>> {
+    let max_output_frames = resampler.output_frames_next();
+    let input_refs: Vec<&[f32]> = pending.iter().map(|v| &v[..CHUNK_SIZE]).collect();
+    let mut output_channels = vec![vec![0.0f32; max_output_frames]; out_channels];
+    let mut output_refs: Vec<&mut [f32]> = output_channels
+        .iter_mut()
+        .map(|v| v.as_mut_slice())
+        .collect();
+    let (_, frames_out) = resampler.process_into_buffer(&input_refs, &mut output_refs, None)?;
+    for frame in 0..frames_out {
+        for ch in 0..out_channels {
+            output_buffer[frame * out_channels + ch] = output_channels[ch][frame];
+        }
+    }
+    Ok(output_buffer[..frames_out * out_channels].to_vec())
+}
+
+/// Accumulates decoded frames into fixed-size chunks because `SincFixedIn`
+/// only accepts exactly `CHUNK_SIZE` input frames per call.
+fn push_resample_input(
+    resampler: &mut SincFixedIn<f32>,
+    out_channels: usize,
+    pending: &mut [Vec<f32>],
+    pending_frames: &mut usize,
+    source_channels: &[Vec<f32>],
+    frames: usize,
+    output_buffer: &mut [f32],
+    chunks: &mut Vec<Vec<f32>>,
+) {
+    let mut frames_processed = 0;
+    while frames_processed < frames {
+        let remaining = frames - frames_processed;
+        let capacity = CHUNK_SIZE.saturating_sub(*pending_frames);
+        if capacity == 0 {
+            *pending_frames = 0;
+            continue;
+        }
+        let take = remaining.min(capacity);
+        for ch in 0..out_channels {
+            let source = &source_channels[ch];
+            pending[ch][*pending_frames..*pending_frames + take]
+                .copy_from_slice(&source[frames_processed..frames_processed + take]);
+        }
+        *pending_frames += take;
+        frames_processed += take;
+        if *pending_frames == CHUNK_SIZE {
+            match resample_pending_chunk(resampler, out_channels, pending, output_buffer) {
+                Ok(chunk) => chunks.push(chunk),
+                Err(e) => eprintln!("[DECODER] Resampler error: {:?}", e),
+            }
+            *pending_frames = 0;
+        }
+    }
+}
+
+fn flush_resample_input(
+    resampler: &mut SincFixedIn<f32>,
+    resample_ratio: f64,
+    out_channels: usize,
+    pending: &mut [Vec<f32>],
+    pending_frames: &mut usize,
+    output_buffer: &mut [f32],
+) -> Option<Vec<f32>> {
+    let pending_count = *pending_frames;
+    if pending_count == 0 {
+        return None;
+    }
+    for channel in pending.iter_mut() {
+        channel[pending_count..CHUNK_SIZE].fill(0.0);
+    }
+    *pending_frames = 0;
+    let tail_frames = ((pending_count as f64 * resample_ratio).ceil() as usize + 8).max(1);
+    match resample_pending_chunk(resampler, out_channels, pending, output_buffer) {
+        Ok(mut chunk) => {
+            chunk.truncate((tail_frames * out_channels).min(chunk.len()));
+            Some(chunk)
+        }
+        Err(e) => {
+            eprintln!("[DECODER] Resampler flush error: {:?}", e);
+            None
+        }
+    }
+}
+
 impl DecodeState {
     fn new(params: DecodeThreadParams) -> Self {
         let output_buffer_len = (CHUNK_SIZE as f64 * params.resample_ratio).ceil() as usize + 512;
+        let resample_pending = vec![vec![0.0f32; CHUNK_SIZE]; params.out_channels];
         Self {
             format: params.format,
             decoder: params.decoder,
@@ -94,6 +186,8 @@ impl DecodeState {
             in_rate: params.in_rate,
             out_rate: params.out_rate,
             output_buffer: vec![0.0f32; output_buffer_len * params.out_channels],
+            resample_pending,
+            resample_pending_frames: 0,
             packets_decoded: 0,
             chunks_sent: 0,
             last_position_emit: Instant::now(),
@@ -111,6 +205,7 @@ impl DecodeState {
             .expect("audio mutex poisoned")
             .take();
 
+        let mut reached_eof = false;
         loop {
             // Check if we should stop - use generation check only (playing flag
             // is shared and causes races).
@@ -144,6 +239,7 @@ impl DecodeState {
                 Ok(Some(pkt)) => pkt,
                 Ok(None) => {
                     eprintln!("[DECODER-THREAD] End of stream (no more packets)");
+                    reached_eof = true;
                     break;
                 }
                 Err(e) => {
@@ -166,6 +262,9 @@ impl DecodeState {
             }
         }
 
+        if reached_eof && !self.flush_resampler() {
+            return;
+        }
         if !self.forward_remaining() {
             return;
         }
@@ -293,67 +392,69 @@ impl DecodeState {
     fn send_source_frames(&mut self, source_channels: &[Vec<f32>], frames: usize) -> bool {
         // Process ALL frames from the decoded packet in CHUNK_SIZE chunks.
         // Volume is applied in the CPAL callback for real-time control.
+        if self.resampler.is_some() {
+            let mut chunks: Vec<Vec<f32>> = Vec::new();
+            {
+                let Some(resampler) = self.resampler.as_mut() else {
+                    return true;
+                };
+                push_resample_input(
+                    resampler,
+                    self.out_channels,
+                    &mut self.resample_pending,
+                    &mut self.resample_pending_frames,
+                    source_channels,
+                    frames,
+                    &mut self.output_buffer,
+                    &mut chunks,
+                );
+            }
+            for chunk in chunks {
+                if !self.emit_chunk(chunk) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         let mut frames_processed = 0;
         while frames_processed < frames {
             let remaining = frames - frames_processed;
             let chunk_frames = remaining.min(CHUNK_SIZE);
-
-            let chunk = if let Some(resampler) = self.resampler.as_mut() {
-                // For upsampling, we need more output buffer space:
-                // chunk_frames * ratio.
-                let max_output_frames =
-                    ((chunk_frames as f64 * self.resample_ratio).ceil() as usize + 32)
-                        .max(CHUNK_SIZE);
-                let input_refs: Vec<&[f32]> = source_channels
-                    .iter()
-                    .map(|v| &v[frames_processed..frames_processed + chunk_frames])
-                    .collect();
-                let mut output_channels = vec![vec![0.0f32; max_output_frames]; self.out_channels];
-                let mut output_refs: Vec<&mut [f32]> = output_channels
-                    .iter_mut()
-                    .map(|v| v.as_mut_slice())
-                    .collect();
-
-                let (frames_in_consumed, frames_out) =
-                    match resampler.process_into_buffer(&input_refs, &mut output_refs, None) {
-                        Ok(result) => result,
-                        Err(e) => {
-                            eprintln!("[DECODER] Resampler error: {:?}", e);
-                            return true;
-                        }
-                    };
-
-                for frame in 0..frames_out {
-                    for ch in 0..self.out_channels {
-                        self.output_buffer[frame * self.out_channels + ch] =
-                            output_channels[ch][frame];
-                    }
+            for frame in 0..chunk_frames {
+                for ch in 0..self.out_channels {
+                    self.output_buffer[frame * self.out_channels + ch] =
+                        source_channels[ch][frames_processed + frame];
                 }
-
-                // Advance by actual input frames consumed.
-                frames_processed += frames_in_consumed;
-
-                let send_len = frames_out * self.out_channels;
-                self.output_buffer[..send_len].to_vec()
-            } else {
-                // Direct copy when the source already matches the output.
-                for frame in 0..chunk_frames {
-                    for ch in 0..self.out_channels {
-                        self.output_buffer[frame * self.out_channels + ch] =
-                            source_channels[ch][frames_processed + frame];
-                    }
-                }
-                frames_processed += chunk_frames;
-                let send_len = chunk_frames * self.out_channels;
-                self.output_buffer[..send_len].to_vec()
-            };
-
+            }
+            frames_processed += chunk_frames;
+            let send_len = chunk_frames * self.out_channels;
+            let chunk = self.output_buffer[..send_len].to_vec();
             if !self.emit_chunk(chunk) {
                 return false;
             }
         }
-
         true
+    }
+
+    fn flush_resampler(&mut self) -> bool {
+        let chunk = {
+            let Some(resampler) = self.resampler.as_mut() else {
+                return true;
+            };
+            flush_resample_input(
+                resampler,
+                self.resample_ratio,
+                self.out_channels,
+                &mut self.resample_pending,
+                &mut self.resample_pending_frames,
+                &mut self.output_buffer,
+            )
+        };
+        match chunk {
+            Some(chunk) => self.emit_chunk(chunk),
+            None => true,
+        }
     }
 
     fn emit_chunk(&mut self, mut chunk: AudioChunk) -> bool {
@@ -534,5 +635,96 @@ impl DecodeState {
         });
         self.shared_state
             .emit_event(crate::audio::state::PlaybackEvent::TrackEnded { next_queued });
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rubato::SincInterpolationParameters;
+
+    fn test_resampler(ratio: f64, channels: usize) -> SincFixedIn<f32> {
+        SincFixedIn::<f32>::new(
+            ratio,
+            1.0,
+            SincInterpolationParameters {
+                sinc_len: 64,
+                f_cutoff: 0.95,
+                interpolation: SincInterpolationType::Linear,
+                oversampling_factor: 32,
+                window: WindowFunction::BlackmanHarris2,
+            },
+            CHUNK_SIZE,
+            channels,
+        )
+        .expect("resampler")
+    }
+
+    #[test]
+    fn resamples_packets_smaller_than_chunk_size() {
+        let ratio = 48_000.0 / 22_050.0;
+        let channels = 2;
+        let mut resampler = test_resampler(ratio, channels);
+        let mut pending = vec![vec![0.0f32; CHUNK_SIZE]; channels];
+        let mut pending_frames = 0usize;
+        let mut output_buffer =
+            vec![0.0f32; ((CHUNK_SIZE as f64 * ratio).ceil() as usize + 512) * channels];
+        let mut chunks = Vec::new();
+
+        // Old MP3-style packets can be 512 frames, half of the resampler's
+        // fixed input chunk. Two packets must combine without an error.
+        for _ in 0..2 {
+            let source = vec![vec![0.25f32; 512], vec![-0.25f32; 512]];
+            push_resample_input(
+                &mut resampler,
+                channels,
+                &mut pending,
+                &mut pending_frames,
+                &source,
+                512,
+                &mut output_buffer,
+                &mut chunks,
+            );
+        }
+        assert_eq!(chunks.len(), 1);
+        assert!(!chunks[0].is_empty());
+        assert_eq!(chunks[0].len() % channels, 0);
+        assert!(chunks[0].iter().all(|sample| sample.is_finite()));
+
+        // A trailing partial packet flushes through a padded chunk.
+        let tail_source = vec![vec![0.25f32; 170], vec![-0.25f32; 170]];
+        push_resample_input(
+            &mut resampler,
+            channels,
+            &mut pending,
+            &mut pending_frames,
+            &tail_source,
+            170,
+            &mut output_buffer,
+            &mut chunks,
+        );
+        assert_eq!(pending_frames, 170);
+        let tail = flush_resample_input(
+            &mut resampler,
+            ratio,
+            channels,
+            &mut pending,
+            &mut pending_frames,
+            &mut output_buffer,
+        )
+        .expect("tail chunk");
+        assert_eq!(pending_frames, 0);
+        assert_eq!(tail.len() % channels, 0);
+        assert!(tail.iter().all(|sample| sample.is_finite()));
+        assert!(flush_resample_input(
+            &mut resampler,
+            ratio,
+            channels,
+            &mut pending,
+            &mut pending_frames,
+            &mut output_buffer,
+        )
+        .is_none());
     }
 }
