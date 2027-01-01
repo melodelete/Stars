@@ -58,6 +58,8 @@ function AmbientSpectrum() {
 
     let lastDrawAt = 0;
     let lastFrameStamp = -1;
+    let gradientHeight = -1;
+    let frameGradient: CanvasGradient | null = null;
 
     const draw = (
       frame: NonNullable<ReturnType<typeof getVisualizerFrame>>,
@@ -70,10 +72,13 @@ function AmbientSpectrum() {
       const count = Math.min(96, frame.spectrum.length);
       const step = frame.spectrum.length / Math.max(1, count);
       const barWidth = width / count;
-      const gradient = ctx.createLinearGradient(0, height, 0, height * 0.32);
-      gradient.addColorStop(0, accentAlpha(0.55));
-      gradient.addColorStop(1, accentAlpha(0));
-      ctx.fillStyle = gradient;
+      if (!frameGradient || gradientHeight !== height) {
+        frameGradient = ctx.createLinearGradient(0, height, 0, height * 0.32);
+        frameGradient.addColorStop(0, accentAlpha(0.55));
+        frameGradient.addColorStop(1, accentAlpha(0));
+        gradientHeight = height;
+      }
+      ctx.fillStyle = frameGradient;
       for (let index = 0; index < count; index += 1) {
         const value = frame.spectrum[Math.floor(index * step)] ?? 0;
         const barHeight = Math.max(2, value * height * 0.72);
@@ -89,10 +94,12 @@ function AmbientSpectrum() {
     const resize = () => {
       if (document.visibilityState === "hidden") return;
       const rect = canvas.getBoundingClientRect();
-      // Ambient bars are soft background texture; rendering at CSS resolution
-      // rather than Retina resolution cuts fill cost by 4x on 2x displays.
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
+      // Ambient bars are a soft background texture; cap the backing store so
+      // each 30fps update uploads a small texture instead of a full-screen one.
+      const maxWidth = 640;
+      const scale = Math.min(1, maxWidth / Math.max(1, rect.width));
+      const width = Math.max(1, Math.round(rect.width * scale));
+      const height = Math.max(1, Math.round(rect.height * scale));
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -108,7 +115,7 @@ function AmbientSpectrum() {
       if (!frame || frame.timestamp_ms === lastFrameStamp) return;
       const now = performance.now();
       // Ambient background motion does not need 60fps.
-      if (now - lastDrawAt < 33) return;
+      if (now - lastDrawAt < 66) return;
       lastDrawAt = now;
       lastFrameStamp = frame.timestamp_ms;
       draw(frame);
@@ -561,27 +568,30 @@ function FullscreenContent() {
           <div
             className={`fullscreen-backdrop-layer fullscreen-backdrop-layer-previous${backdrop.fading ? " is-fading" : ""}`}
           >
-            <img
-              className="fullscreen-backdrop-image"
-              src={backdrop.previous}
-              alt=""
-            />
+            <div className="fullscreen-backdrop-drift">
+              <img
+                className="fullscreen-backdrop-image"
+                src={backdrop.previous}
+                alt=""
+              />
+            </div>
           </div>
         )}
         <div
           className={`fullscreen-backdrop-layer fullscreen-backdrop-layer-current${backdrop.fading ? " is-entering" : ""}`}
         >
           {backdrop.current ? (
-            <img
-              className="fullscreen-backdrop-image"
-              src={backdrop.current}
-              alt=""
-            />
+            <div className="fullscreen-backdrop-drift">
+              <img
+                className="fullscreen-backdrop-image"
+                src={backdrop.current}
+                alt=""
+              />
+            </div>
           ) : (
             <div className="fullscreen-backdrop-fallback" />
           )}
         </div>
-        <div className="fullscreen-backdrop-colorwash" />
         <div className="fullscreen-backdrop-scrim" />
       </div>
 

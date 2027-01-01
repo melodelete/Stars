@@ -10546,7 +10546,7 @@ button.dock-art-wrapper {
 
 .fullscreen-backdrop-layer {
   position: absolute;
-  inset: -9%;
+  inset: -16%;
 }
 
 .fullscreen-backdrop-layer-previous {
@@ -10566,13 +10566,33 @@ button.dock-art-wrapper {
   animation: fullscreen-backdrop-enter 0.68s ease both;
 }
 
+.fullscreen-backdrop-drift {
+  position: absolute;
+  inset: 0;
+  transform: scale(1.16) rotate(-22deg) translate3d(-4%, -2%, 0);
+  transform-origin: center;
+  animation: fullscreen-backdrop-drift 16s ease-in-out infinite;
+  will-change: transform;
+}
+
 .fullscreen-backdrop-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.08);
-  filter: blur(28px) saturate(1.35) brightness(1.02);
-  opacity: 0.92;
+  filter: blur(40px) saturate(1.55) brightness(1.03) contrast(1.03);
+  opacity: 0.96;
+}
+
+@keyframes fullscreen-backdrop-drift {
+  0% {
+    transform: scale(1.16) rotate(-22deg) translate3d(-4%, -2%, 0);
+  }
+  50% {
+    transform: scale(1.26) rotate(22deg) translate3d(4%, 2%, 0);
+  }
+  100% {
+    transform: scale(1.16) rotate(-22deg) translate3d(-4%, -2%, 0);
+  }
 }
 
 .fullscreen-backdrop-fallback {
@@ -10597,35 +10617,17 @@ button.dock-art-wrapper {
     linear-gradient(145deg, #030d16 0%, #021018 44%, #02070c 100%);
 }
 
-.fullscreen-backdrop-colorwash {
+.fullscreen-backdrop-scrim {
   position: absolute;
   inset: 0;
   z-index: 2;
   background:
     radial-gradient(
-      70% 62% at 30% 26%,
-      rgba(125, 211, 252, 0.28),
-      transparent 74%
+      75% 65% at 50% 42%,
+      rgba(2, 8, 14, 0.02),
+      rgba(0, 0, 0, 0.34)
     ),
-    radial-gradient(
-      80% 70% at 76% 76%,
-      rgba(56, 189, 248, 0.2),
-      transparent 76%
-    );
-  mix-blend-mode: screen;
-}
-
-.fullscreen-backdrop-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background:
-    radial-gradient(
-      70% 58% at 52% 42%,
-      rgba(2, 8, 14, 0.05),
-      rgba(0, 0, 0, 0.42)
-    ),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.52));
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.46));
 }
 
 @keyframes fullscreen-backdrop-enter {
@@ -12956,7 +12958,8 @@ html.playlist-context-fallback-backward .playlist-page {
 @media (prefers-reduced-motion: reduce) {
   html.app-nav-animating .route-content > *,
   html.playlist-context-fallback-forward .playlist-page,
-  html.playlist-context-fallback-backward .playlist-page {
+  html.playlist-context-fallback-backward .playlist-page,
+  .fullscreen-backdrop-drift {
     animation: none !important;
   }
 }
