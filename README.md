@@ -115,7 +115,7 @@ package.json            # Scripts & dependencies
 - **Add Widgets to README**
 - **Add Performance stats to README**
 - **App Demo**
-- **TUI**
+- **TUI(R)**
 
 ## License
 
