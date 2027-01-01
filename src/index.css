@@ -877,7 +877,8 @@
   .library-content {
     flex: 1;
     min-height: 0;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   .category-grid {
     display: grid;
@@ -11882,18 +11883,30 @@ button.dock-art-wrapper {
 /* Library motion system */
 .library-motion-surface {
   min-height: 100%;
-  animation: librarySurfaceForward 190ms cubic-bezier(0.22, 1, 0.36, 1)
-    backwards;
+  will-change: transform, opacity;
+}
+
+.library-motion-surface.is-forward {
+  animation: librarySlideForwardA 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .library-motion-surface.is-backward {
-  animation-name: librarySurfaceBackward;
+  animation: librarySlideBackwardA 200ms cubic-bezier(0.22, 1, 0.36, 1)
+    backwards;
 }
 
-@keyframes librarySurfaceForward {
+.library-motion-surface.motion-alt.is-forward {
+  animation-name: librarySlideForwardB;
+}
+
+.library-motion-surface.motion-alt.is-backward {
+  animation-name: librarySlideBackwardB;
+}
+
+@keyframes librarySlideForwardA {
   from {
     opacity: 0;
-    transform: translate3d(14px, 0, 0) scale(0.992);
+    transform: translate3d(18px, 0, 0) scale(0.994);
   }
   to {
     opacity: 1;
@@ -11901,10 +11914,32 @@ button.dock-art-wrapper {
   }
 }
 
-@keyframes librarySurfaceBackward {
+@keyframes librarySlideForwardB {
   from {
     opacity: 0;
-    transform: translate3d(-14px, 0, 0) scale(0.992);
+    transform: translate3d(18px, 0, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes librarySlideBackwardA {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes librarySlideBackwardB {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.994);
   }
   to {
     opacity: 1;

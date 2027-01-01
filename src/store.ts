@@ -14,6 +14,7 @@ import type {
   LocalLyricsPayload,
 } from "./lib/api";
 import * as api from "./lib/api";
+import { artworkThumbFileUrl } from "./lib/artwork";
 
 export type LibraryView =
   | "tracks"
@@ -120,6 +121,7 @@ type PlayerStore = {
   trackArt: string | null; // data url
   trackMime: string | null;
   artCache: Record<string, string>; // track path -> artwork data url
+  artThumbCache: Record<string, string>; // track path -> 160px artwork url
 
   // ---- playing track (for UI indication only, no playback engine) ----
   playingTrackId: number | null;
@@ -151,18 +153,6 @@ let libraryAlbumsRequest: {
   key: string;
   promise: Promise<Album[]>;
 } | null = null;
-
-async function decodeArtwork(url: string): Promise<void> {
-  if (typeof Image === "undefined") return;
-  const image = new Image();
-  image.src = url;
-  if (typeof image.decode !== "function") return;
-  try {
-    await image.decode();
-  } catch {
-    // Let the browser decode it when the image element renders.
-  }
-}
 
 function putArtCache(
   cache: Record<string, string>,
@@ -588,16 +578,22 @@ export const useStore = create<PlayerStore>((set, get) => ({
   trackArt: null,
   trackMime: null,
   artCache: {},
+  artThumbCache: {},
   isBrowsingAlbum: false,
   playingTrackId: null,
   setPlayingTrackId: (id) => set({ playingTrackId: id }),
   fetchTrackArt: async (path) => {
     const art = await api.libraryTrackArt(path);
     const dataUrl = art?.path ? convertFileSrc(art.path) : null;
-    if (dataUrl) await decodeArtwork(dataUrl);
+    const thumbUrl = art?.path ? artworkThumbFileUrl(art.path) : null;
     set({ trackArt: dataUrl, trackMime: art?.mime ?? null });
     if (dataUrl)
-      set((st) => ({ artCache: putArtCache(st.artCache, path, dataUrl) }));
+      set((st) => ({
+        artCache: putArtCache(st.artCache, path, dataUrl),
+        artThumbCache: thumbUrl
+          ? putArtCache(st.artThumbCache, path, thumbUrl)
+          : st.artThumbCache,
+      }));
   },
   fetchLyrics: async (path) => {
     if (!path.trim()) {

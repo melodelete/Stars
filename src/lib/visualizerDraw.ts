@@ -361,22 +361,20 @@ function drawOscilloscope(
   const offset = settings.pitch
     ? Math.floor(clamp01(frame.trigger) * Math.max(0, pairs - visible))
     : Math.max(0, pairs - visible);
-  const points: [number, number][] = [];
-  for (let i = 0; i < visible; i += 1) {
+  const xStep = width / Math.max(1, visible - 1);
+  const sampleAt = (i: number) => {
     const index = (offset + i) % pairs;
     const left = frame.waveform[index * 2] ?? 0;
     const right = frame.waveform[index * 2 + 1] ?? 0;
-    const sample = (left + right) * 0.5;
-    points.push([
-      (i / Math.max(1, visible - 1)) * width,
-      height / 2 - sample * height * 0.42,
-    ]);
-  }
+    return height / 2 - (left + right) * 0.5 * height * 0.42;
+  };
 
   if (settings.fill) {
     ctx.beginPath();
-    ctx.moveTo(points[0][0], height / 2);
-    points.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.moveTo(0, height / 2);
+    for (let i = 0; i < visible; i += 1) {
+      ctx.lineTo(i * xStep, sampleAt(i));
+    }
     ctx.lineTo(width, height / 2);
     ctx.closePath();
     ctx.fillStyle = accentAlpha(0.18);
@@ -384,10 +382,10 @@ function drawOscilloscope(
   }
 
   ctx.beginPath();
-  points.forEach(([x, y], index) => {
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
+  ctx.moveTo(0, sampleAt(0));
+  for (let i = 1; i < visible; i += 1) {
+    ctx.lineTo(i * xStep, sampleAt(i));
+  }
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 1.2;
   ctx.stroke();
@@ -833,13 +831,16 @@ function drawLufs(
   ctx.fillText(`${frame.lufs.range.toFixed(1)} LU`, left + 122, height - 32);
 }
 
-function downsampleWaveform(frame: VisualizerFrame): WaveformColumn {
+function downsampleWaveform(
+  frame: VisualizerFrame,
+  target?: WaveformColumn,
+): WaveformColumn {
   const pairs = Math.floor(frame.waveform.length / 2);
   const columns = 256;
-  const leftMin = new Float32Array(columns);
-  const leftMax = new Float32Array(columns);
-  const rightMin = new Float32Array(columns);
-  const rightMax = new Float32Array(columns);
+  const leftMin = target?.leftMin ?? new Float32Array(columns);
+  const leftMax = target?.leftMax ?? new Float32Array(columns);
+  const rightMin = target?.rightMin ?? new Float32Array(columns);
+  const rightMax = target?.rightMax ?? new Float32Array(columns);
   for (let column = 0; column < columns; column += 1) {
     const start = Math.floor((column / columns) * pairs);
     const end = Math.max(
@@ -878,8 +879,9 @@ function drawWaveform(
   const theme = visualizerTheme();
   if (!isIdle && frame.timestamp_ms !== state.lastTimestamp) {
     state.lastTimestamp = frame.timestamp_ms;
-    state.waveform.push(downsampleWaveform(frame));
-    if (state.waveform.length > 512) state.waveform.shift();
+    const reused =
+      state.waveform.length >= 512 ? state.waveform.shift() : undefined;
+    state.waveform.push(downsampleWaveform(frame, reused));
   }
   drawGrid(ctx, width, height, 8, 4);
   ctx.strokeStyle = theme.gridStrong;

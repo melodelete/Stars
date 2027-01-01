@@ -24,7 +24,9 @@ function cacheSet(key: string, value: string | null) {
 export function useCoverArtAccent() {
   const trackPath = useAudioStore((state) => state.state.track?.path ?? null);
   const artUrl = useStore((state) =>
-    trackPath ? state.artCache[trackPath] : undefined,
+    trackPath
+      ? (state.artThumbCache[trackPath] ?? state.artCache[trackPath])
+      : undefined,
   );
   const fetchTrackArt = useStore((state) => state.fetchTrackArt);
   const accentSource = useThemeStore((state) => state.accentSource);

@@ -82,13 +82,20 @@ function loadImage(source: string): Promise<HTMLImageElement> {
   });
 }
 
+let accentCanvas: HTMLCanvasElement | null = null;
+
 function samplePixels(image: HTMLImageElement): Uint8ClampedArray | null {
-  const canvas = document.createElement("canvas");
-  canvas.width = SAMPLE_SIZE;
-  canvas.height = SAMPLE_SIZE;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!accentCanvas) {
+    accentCanvas = document.createElement("canvas");
+    accentCanvas.width = SAMPLE_SIZE;
+    accentCanvas.height = SAMPLE_SIZE;
+  }
+  const context = accentCanvas.getContext("2d", {
+    willReadFrequently: true,
+  });
   if (!context) return null;
   try {
+    context.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
     context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
     return context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
   } catch {

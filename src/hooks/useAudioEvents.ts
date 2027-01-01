@@ -260,6 +260,7 @@ export function useAudioEvents() {
   useEffect(() => {
     const release = startVisualizerFrames();
     const unsubscribe = subscribeVisualizerFrames(() => {
+      if (telemetryCallbacksRef.current.size === 0) return;
       const frame = getVisualizerFrame();
       if (!frame) return;
       const payload: TelemetryPayload = {

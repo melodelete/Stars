@@ -55,6 +55,7 @@ export function PlayerBar() {
   const selectedDeviceId = useAudioStore((store) => store.selectedDeviceId);
 
   const artCache = useStore((store) => store.artCache);
+  const artThumbCache = useStore((store) => store.artThumbCache);
   const fetchTrackArt = useStore((store) => store.fetchTrackArt);
   const trackPreferences = useStore((store) => store.trackPreferences);
   const setTrackFavorite = useStore((store) => store.setTrackFavorite);
@@ -94,6 +95,7 @@ export function PlayerBar() {
   const track = state.track;
   const trackPath = track?.path ?? null;
   const artUrl = trackPath ? artCache[trackPath] : undefined;
+  const artThumbUrl = trackPath ? artThumbCache[trackPath] : undefined;
   const volumeBypassed = outputMode === "bitperfect";
   const queueTrack = trackPath
     ? (queue.find((item) => item.path === trackPath) ?? null)
@@ -349,7 +351,13 @@ export function PlayerBar() {
           title="Open fullscreen player"
         >
           {artUrl ? (
-            <img className="dock-art" src={artUrl} alt="" loading="lazy" />
+            <img
+              className="dock-art"
+              src={artThumbUrl ?? artUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <div className="dock-art-empty">
               <Music2 size={22} />

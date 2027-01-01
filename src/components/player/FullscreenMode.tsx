@@ -278,6 +278,7 @@ function NextCue() {
   const position = useAudioStore((store) => store.state.position);
   const duration = useAudioStore((store) => store.state.duration);
   const artCache = useStore((store) => store.artCache);
+  const artThumbCache = useStore((store) => store.artThumbCache);
 
   const next = useMemo(() => {
     if (repeat === "one" || currentIndex < 0 || queue.length < 2) return null;
@@ -289,7 +290,7 @@ function NextCue() {
 
   const remaining = duration > 0 ? Math.max(0, duration - position) : 0;
   const visible = playing && duration > 0 && remaining > 0 && remaining <= 10;
-  const art = artCache[next.path];
+  const art = artThumbCache[next.path] ?? artCache[next.path];
   const progress = Math.max(
     0,
     Math.min(1, (10 - Math.min(10, remaining)) / 10),

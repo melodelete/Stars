@@ -756,6 +756,10 @@ export function Library() {
   }, [libView, categoryFilter, detailKey]);
 
   const viewTransitionsAvailable = canUseViewTransitions();
+  const surfaceMotionClass =
+    viewTransitionsAvailable || libraryMotion.token === 0
+      ? ""
+      : ` library-motion-surface is-${libraryMotion.direction}${libraryMotion.token % 2 === 1 ? " motion-alt" : ""}`;
 
   const triggerLibraryMotion = (direction: "forward" | "backward") =>
     setLibraryMotion((current) => ({
@@ -2224,9 +2228,7 @@ export function Library() {
         ref={trackListRef}
         onScroll={handleLibraryScroll}
       >
-        <div
-          className={`library-surface${viewTransitionsAvailable ? "" : ` library-motion-surface is-${libraryMotion.direction}`}`}
-        >
+        <div className={`library-surface${surfaceMotionClass}`}>
           {isCategoryView &&
             categoryFilter === null &&
             categoryPanels.filter(
