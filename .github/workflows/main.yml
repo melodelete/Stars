@@ -80,7 +80,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}
-          name: TAstra v${{ steps.version.outputs.VERSION }}
+          name: Stars v${{ steps.version.outputs.VERSION }}
           draft: true
           prerelease: false
           files: |

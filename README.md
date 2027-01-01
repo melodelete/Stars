@@ -119,11 +119,11 @@ package.json            # Scripts & dependencies
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0. See LICENSE for the full text.
+Stars is licensed under GPL-3.0-only. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Credits
 
-Inspired by Astra by Boof2015
+Based on [Astra](https://github.com/Boof2015/astra) by Boof2015.
 
 ## AI Declaration
 
